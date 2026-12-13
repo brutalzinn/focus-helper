@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	SERVER_PORT        = "8088"
-	TEMP_AUDIO_DIR     = "temp_audio"
-	ASSETS_DIR         = "assets"
-	PROFILES_FILE_NAME = "profiles.json"
+	SERVER_PORT              = "8088"
+	TEMP_AUDIO_DIR           = "temp_audio"
+	ASSETS_DIR               = "assets"
+	PROFILES_FILE_NAME       = "profiles.json"
+	DEBUG_PROFILES_FILE_NAME = "profiles.debug.json"
 )
 
 var currentConfig *models.Config
@@ -206,7 +207,11 @@ func GetAssetPath(filename string) string {
 }
 
 func LoadConfig(profileName string, debug bool) (*models.Config, error) {
-	profilePath := filepath.Join(GetUserConfigPath(), PROFILES_FILE_NAME)
+	fileName := PROFILES_FILE_NAME
+	if debug {
+		fileName = DEBUG_PROFILES_FILE_NAME
+	}
+	profilePath := filepath.Join(GetUserConfigPath(), fileName)
 
 	profiles, err := LoadProfiles(profilePath)
 	if err != nil {
@@ -220,19 +225,10 @@ func LoadConfig(profileName string, debug bool) (*models.Config, error) {
 
 	if debug {
 		cfg.DEBUG = true
-		log.Println("DEBUG mode enabled: Overriding time settings for faster testing.")
-
+		log.Printf("DEBUG mode: using %s", profilePath)
 		logDir := filepath.Dir(cfg.LogFile)
 		cfg.DatabaseFile = filepath.Join(logDir, "focus_helper_debug.db")
 		cfg.LogFile = filepath.Join(logDir, "focus_helper_debug.log")
-
-		log.Printf("Debug log: %s DB file: %s", cfg.LogFile, cfg.DatabaseFile)
-
-		for i := range cfg.AlertLevels {
-			newThreshold := time.Duration((i+1)*15) * time.Second
-			cfg.AlertLevels[i].Threshold = models.Duration{Duration: newThreshold}
-			log.Printf("DEBUG: Alert level '%s' threshold set to %s", cfg.AlertLevels[i].Level, cfg.AlertLevels[i].Threshold.Duration)
-		}
 	}
 	currentConfig = cfg
 	return cfg, nil

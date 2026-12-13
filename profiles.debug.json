@@ -1,0 +1,97 @@
+[
+    {
+        "name": "${FOCUSHELPER_PROFILE_NAME:default}",
+        "hyperfocus_associations": {
+            "Docker": "System/DevOps",
+            "Figma": "Design",
+            "Firefox": "Browsing/Research",
+            "GoLand": "Programming",
+            "Google Chrome": "Browsing/Research",
+            "IntelliJ IDEA": "Programming",
+            "Notepad": "Notes",
+            "PHPStorm": "Programming",
+            "Photoshop": "Design",
+            "Terminal": "System/DevOps",
+            "Termius": "System/DevOps",
+            "Visual Studio Code": "Programming",
+            "iTerm": "System/DevOps"
+        },
+        "debug": true,
+        "time_location": "${FOCUSHELPER_TIME_LOCATION:America/Sao_Paulo}",
+        "hyperfocus_min_duration": "10s",
+        "username": "${FOCUSHELPER_USERNAME:Pilot Alpha One}",
+        "idle_timeout": "1m0s",
+        "activity_check_rate": "5s",
+        "database_file": "./focus_helper_debug.db",
+        "log_file": "./focus_helper_debug.log",
+        "misc": {
+            "WarnedThresholds": null
+        },
+        "alert_levels": [
+            {
+                "enabled": true,
+                "level": "advisory",
+                "tolerance": 0,
+                "threshold": "20s",
+                "actions": [
+                    {
+                        "type": "SPEAK_VOICE",
+                        "text": "Advisory. Body check. Focus time %activity_duration%. Drink some water. Do you need the bathroom?"
+                    }
+                ]
+            },
+            {
+                "enabled": true,
+                "level": "caution",
+                "tolerance": 0,
+                "threshold": "40s",
+                "actions": [
+                    {
+                        "type": "WEBHOOK",
+                        "url": "http://localhost:5678/webhook-test/4b89be2a-29bf-4fd8-b716-11171b8c60f0"
+                    },
+                    {
+                        "type": "SPEAK_VOICE",
+                        "text": "Caution. Focus time %activity_duration%. Have you eaten? Break in thirty minutes. Find a good place to stop."
+                    }
+                ]
+            },
+            {
+                "enabled": true,
+                "level": "warning",
+                "tolerance": 4,
+                "threshold": "1m0s",
+                "actions": [
+                    {
+                        "type": "SPEAK_VOICE",
+                        "text": "Warning. Break in fifteen minutes. Save your work. Write down your next step so you can come back to it."
+                    }
+                ]
+            },
+            {
+                "enabled": true,
+                "level": "time_critical",
+                "tolerance": 4,
+                "threshold": "1m20s",
+                "actions": [
+                    {
+                        "type": "SPEAK_VOICE",
+                        "text": "Break time now. Your next step is written down, so it is safe to stop."
+                    },
+                    {
+                        "type": "SPEAK_VOICE",
+                        "text": "Stand up. Drink water. Eat something. Rest your eyes."
+                    },
+                    {
+                        "type": "SOUND",
+                        "volume": 1.0,
+                        "sound_file": "stall.mp3"
+                    }
+                ]
+            }
+        ],
+        "session_timeout": "10m0s",
+        "mcp_server_enabled": "${FOCUSHELPER_MCP_SERVER_ENABLED:true}",
+        "mcp_server_port": "${FOCUSHELPER_MCP_SERVER_PORT:8089}"
+    }
+]

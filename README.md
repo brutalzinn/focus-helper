@@ -54,3 +54,5 @@ curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"trigger_alert",
 ```
 
 Alerts and activities are configured in `profiles.json` (see `profiles.schema.json`).
+
+For testing, `./focushelper -debug` loads `profiles.debug.json` instead: the same alerts at 20 s, 40 s, 1 min and 1 min 20 s, with debug log and database files.
