@@ -162,7 +162,7 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 	}
 
 	langsPath := filepath.Join(config.GetUserConfigPath(), "langs")
-	lm, err := language.NewManager(langsPath, appConfig.PersonaName, appConfig.Language)
+	lm, err := language.NewManager(langsPath, appConfig.PersonaName)
 	if err != nil {
 		log.Print("faild to load language manager")
 		return nil, err

@@ -9,7 +9,7 @@ import (
 
 func TriggerWebhook(webhookURL string, payload []byte) error {
 	if webhookURL == "" {
-		log.Println("URL do Home Assistant não configurada. Pulando webhook.")
+		log.Println("Home Assistant URL not set. Skipping webhook.")
 		return nil
 	}
 	req, _ := http.NewRequest("POST", webhookURL, bytes.NewBuffer(payload))

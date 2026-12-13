@@ -30,8 +30,6 @@ type ActionConfig struct {
 	StartAt      string     `json:"start_at,omitempty"`
 	EndAt        string     `json:"end_at,omitempty"`
 
-	Prompt string `json:"llama_prompt,omitempty"`
-
 	PopupTitle   string `json:"popup_title,omitempty"`
 	PopupMessage string `json:"popup_message,omitempty"`
 
@@ -71,7 +69,6 @@ type Config struct {
 	HyperfocusAssociations map[string]string `json:"hyperfocus_associations"`
 	DEBUG                  bool              `json:"debug"`
 	TimeLocation           string            `json:"time_location"`
-	Language               string            `json:"language"`
 	HyperfocusMinDuration  Duration          `json:"hyperfocus_min_duration"`
 	Username               string            `json:"username"`
 	PersonaName            string            `json:"persona_name"`

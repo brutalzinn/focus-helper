@@ -119,7 +119,7 @@ func GetProfileByName(profiles []models.Config, name string) (*models.Config, er
 			return &p, nil
 		}
 	}
-	return nil, fmt.Errorf("perfil '%s' não encontrado", name)
+	return nil, fmt.Errorf("profile '%s' not found", name)
 }
 
 func SaveProfiles(configs []models.Config) error {
@@ -135,7 +135,6 @@ func DefaultProfile() models.Config {
 		ProfileName:       "atc_tower",
 		TimeLocation:      "America/Sao_Paulo",
 		PersonaName:       "atc_tower",
-		Language:          "en",
 		Username:          "Pilot Alpha One",
 		IdleTimeout:       models.Duration{Duration: 3 * time.Minute},
 		ActivityCheckRate: models.Duration{Duration: 30 * time.Second},
@@ -214,6 +213,9 @@ func LoadConfig(profileName string, debug bool) (*models.Config, error) {
 	cfg, err := GetProfileByName(profiles, profileName)
 	if err != nil {
 		return nil, fmt.Errorf("profile '%s' not found: %w", profileName, err)
+	}
+	if cfg.PersonaName == "" {
+		cfg.PersonaName = "atc_tower"
 	}
 
 	if debug {

@@ -142,7 +142,6 @@ func TestLoadConfigWithDefaultEnvVars(t *testing.T) {
 	]`)
 	defer os.Remove(tempFile)
 
-
 	profiles, err := LoadProfiles(tempFile)
 	if err != nil {
 		t.Fatalf("Failed to load profiles: %v", err)

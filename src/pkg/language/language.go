@@ -1,5 +1,3 @@
-
-
 package language
 
 import (
@@ -15,7 +13,9 @@ type LanguageManager struct {
 	translations map[string]any
 }
 
-func NewManager(langDir, personaName, langCode string) (*LanguageManager, error) {
+// NewManager loads the English texts (langs/general/en.json and langs/<persona>/en.json).
+func NewManager(langDir, personaName string) (*LanguageManager, error) {
+	const langCode = "en"
 	m := &LanguageManager{
 		translations: make(map[string]any),
 	}

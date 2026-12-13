@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/brutalzinn/focus-helper/profiles.schema.json",
+  "title": "focus-helper profiles",
+  "description": "Flight profiles for focus-helper. Your computer is the aircraft: the activity monitor is the flight data recorder, alert levels are the cockpit alerts and goboeing is the Boeing voice. Any value may be written as \"${ENV_VAR:default}\".",
+  "type": "array",
+  "minItems": 1,
+  "items": { "$ref": "#/$defs/profile" },
+  "$defs": {
+    "env": {
+      "type": "string",
+      "pattern": "^\\$\\{[A-Z0-9_]+(:[^}]*)?\\}$",
+      "description": "Environment variable with optional default, e.g. ${FOCUSHELPER_IDLE_TIMEOUT:3m0s}"
+    },
+    "duration": {
+      "description": "Go duration such as 30s, 3m0s, 1h30m, or an ${ENV:default}",
+      "type": "string",
+      "pattern": "^(\\$\\{[A-Z0-9_]+(:[^}]*)?\\}|([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+)$"
+    },
+    "bool": { "oneOf": [{ "type": "boolean" }, { "$ref": "#/$defs/env" }] },
+    "int": { "oneOf": [{ "type": "integer" }, { "$ref": "#/$defs/env" }] },
+    "number": { "oneOf": [{ "type": "number" }, { "$ref": "#/$defs/env" }] },
+
+    "profile": {
+      "type": "object",
+      "required": ["name", "alert_levels"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "Profile name, picked with -profile" },
+        "username": { "type": "string", "description": "Your callsign, spoken as %username%", "default": "Pilot Alpha One" },
+        "persona_name": { "type": "string", "enum": ["atc_tower"], "default": "atc_tower" },
+        "time_location": { "type": "string", "description": "IANA time zone for %time% and %date%", "default": "America/Sao_Paulo" },
+        "debug": { "$ref": "#/$defs/bool" },
+        "hyperfocus_associations": {
+          "type": "object",
+          "description": "Activity identification: window/app name (substring) -> activity category logged for the session",
+          "additionalProperties": { "type": "string" },
+          "examples": [{ "Visual Studio Code": "Programming", "Firefox": "Browsing/Research" }]
+        },
+        "hyperfocus_min_duration": { "$ref": "#/$defs/duration" },
+        "idle_timeout": { "$ref": "#/$defs/duration", "description": "No input for this long = aircraft on the ground (session ends)" },
+        "activity_check_rate": { "$ref": "#/$defs/duration", "description": "How often the active window is sampled" },
+        "session_timeout": { "$ref": "#/$defs/duration" },
+        "reduce_os_sounds": { "$ref": "#/$defs/bool", "description": "Duck system volume while an alert plays" },
+        "database_file": { "type": "string" },
+        "log_file": { "type": "string" },
+        "mcp_server_enabled": { "$ref": "#/$defs/bool" },
+        "mcp_server_port": { "$ref": "#/$defs/int" },
+        "misc": { "type": "object" },
+        "alert_levels": {
+          "type": "array",
+          "description": "Ordered from least to most severe. The highest level whose threshold is passed fires.",
+          "items": { "$ref": "#/$defs/alertLevel" }
+        }
+      }
+    },
+
+    "alertLevel": {
+      "type": "object",
+      "required": ["level", "threshold", "actions"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "$ref": "#/$defs/bool" },
+        "level": { "type": "string", "examples": ["low", "medium", "high", "critical"] },
+        "threshold": { "$ref": "#/$defs/duration", "description": "Continuous activity before this level fires" },
+        "tolerance": { "$ref": "#/$defs/number", "description": "Repeat interval = threshold / tolerance (0 = fire once)" },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+      }
+    },
+
+    "action": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["SPEAK_VOICE", "SOUND", "POPUP", "YOUTUBE_AUDIO", "WEBHOOK", "STOP"] },
+        "random_chance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "text": { "type": "string", "description": "English text spoken by goboeing. Variables: %username% %time% %date% %level% %activity_duration%" },
+        "sound_file": { "type": "string", "description": "File in ~/.config/focushelper/assets" },
+        "volume": { "type": "number", "minimum": 0 },
+        "popup_title": { "type": "string" },
+        "popup_message": { "type": "string" },
+        "url": { "type": "string" },
+        "start_at": { "type": "string" },
+        "end_at": { "type": "string" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "body": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "SPEAK_VOICE" } } }, "then": { "required": ["text"] } },
+        { "if": { "properties": { "type": { "const": "SOUND" } } }, "then": { "required": ["sound_file"] } },
+        { "if": { "properties": { "type": { "const": "POPUP" } } }, "then": { "required": ["popup_title", "popup_message"] } },
+        { "if": { "properties": { "type": { "enum": ["YOUTUBE_AUDIO", "WEBHOOK"] } } }, "then": { "required": ["url"] } }
+      ]
+    }
+  }
+}

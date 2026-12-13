@@ -57,4 +57,6 @@ Other methods: `trigger_hyperfocus`, `get_app_status`, `get_hyperfocus_status`,
 ## Configure
 
 Edit `~/.config/focushelper/profiles.json`. Any value can use `${ENV_VAR:default}`.
+The format is described by [`profiles.schema.json`](profiles.schema.json) (JSON Schema 2020-12); point your editor at it for completion and validation.
+Everything is English only.
 Alert texts are spoken as written; `%username%`, `%time%`, `%date%`, `%level%` and `%activity_duration%` are replaced.
