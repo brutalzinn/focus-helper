@@ -119,7 +119,7 @@ func (m *Activity) resetState() {
 		Type: models.ActionSpeak,
 		Text: m.appState.Language.Get("user_idle_back"),
 	}
-	actions.Execute(action)
+	go actions.ExecuteSequence([]models.ActionConfig{action})
 }
 
 func (m *Activity) handleIdle() {

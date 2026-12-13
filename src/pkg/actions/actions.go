@@ -21,10 +21,25 @@ import (
 )
 
 var (
-	mu               sync.Mutex
+	mu               sync.Mutex // guards the cancel funcs
+	execMu           sync.Mutex // one action plays at a time
 	currentAppState  *state.AppState
 	actionCancelFn   context.CancelFunc
 	sequenceCancelFn context.CancelFunc
+)
+
+// Alert sequences wait their turn in a FIFO queue and run one at a time,
+// so an alert fired while another is playing is delayed, not lost.
+const queueSize = 32
+
+type job struct {
+	actions []models.ActionConfig
+	done    chan struct{}
+}
+
+var (
+	queue     = make(chan job, queueSize)
+	startOnce sync.Once
 )
 
 func Init(appState *state.AppState) {
@@ -32,14 +47,17 @@ func Init(appState *state.AppState) {
 }
 
 func Execute(action models.ActionConfig) error {
-	mu.Lock()
+	execMu.Lock()
+	defer execMu.Unlock()
 	currentAppState.EventChannel <- state.AppEvent{Type: "STOP_LISTENING"}
 	ctx, cancel := context.WithCancel(context.Background())
+	mu.Lock()
 	actionCancelFn = cancel
+	mu.Unlock()
 	defer func() {
+		cancel()
 		fmt.Println("[Executor] Sending START_LISTENING event.")
 		currentAppState.EventChannel <- state.AppEvent{Type: "START_LISTENING"}
-		mu.Unlock()
 	}()
 	log.Printf("EXECUTING ACTION: Type=%s", action.Type)
 	switch action.Type {
@@ -159,11 +177,48 @@ func StopCurrentActions() error {
 		sequenceCancelFn()
 		sequenceCancelFn = nil
 	}
+	// drop alerts still waiting in the queue
+drain:
+	for {
+		select {
+		case j := <-queue:
+			close(j.done)
+		default:
+			break drain
+		}
+	}
 	audio.StopCurrentSound()
 	return nil
 }
 
+// ExecuteSequence queues an alert sequence and returns when it has played
+// (or was dropped by a STOP). Sequences run one after another.
 func ExecuteSequence(actions []models.ActionConfig) {
+	startOnce.Do(func() { go worker() })
+	j := job{actions: actions, done: make(chan struct{})}
+	mu.Lock()
+	busy := sequenceCancelFn != nil
+	mu.Unlock()
+	select {
+	case queue <- j:
+		if busy {
+			log.Printf("Alert waiting for its turn (%d in line)", len(queue))
+		}
+	default:
+		log.Printf("Alert queue full (%d), dropping sequence", queueSize)
+		return
+	}
+	<-j.done
+}
+
+func worker() {
+	for j := range queue {
+		runSequence(j.actions)
+		close(j.done)
+	}
+}
+
+func runSequence(actions []models.ActionConfig) {
 	ctx, cancel := context.WithCancel(context.Background())
 	mu.Lock()
 	sequenceCancelFn = cancel
