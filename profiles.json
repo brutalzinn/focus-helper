@@ -32,11 +32,11 @@
                 "enabled": true,
                 "level": "advisory",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_ADVISORY_THRESHOLD:25m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_ADVISORY_THRESHOLD:45m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Advisory. Focus time %activity_duration%. Check hydration and posture."
+                        "text": "Advisory. Body check. Focus time %activity_duration%. Drink some water. Do you need the bathroom?"
                     }
                 ]
             },
@@ -44,7 +44,7 @@
                 "enabled": true,
                 "level": "caution",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:50m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:1h30m0s}",
                 "actions": [
                     {
                         "type": "WEBHOOK",
@@ -52,19 +52,19 @@
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Caution. Caution. Crew rest due. Focus time %activity_duration%. Plan a short break at the next waypoint."
+                        "text": "Caution. Focus time %activity_duration%. Have you eaten? Break in thirty minutes. Find a good place to stop."
                     }
                 ]
             },
             {
                 "enabled": true,
                 "level": "warning",
-                "tolerance": 6,
-                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:1h30m0s}",
+                "tolerance": 7,
+                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:1h45m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Warning. Warning. Crew fatigue. Focus time %activity_duration%. Divert to the nearest break now."
+                        "text": "Warning. Break in fifteen minutes. Save your work. Write down your next step so you can come back to it."
                     }
                 ]
             },
@@ -76,15 +76,15 @@
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Pull up. Pull up."
+                        "text": "Break time now. Your next step is written down, so it is safe to stop."
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Too long on task. Disengage and take a break immediately."
+                        "text": "Stand up. Drink water. Eat something. Rest your eyes."
                     },
                     {
                         "type": "SOUND",
-                        "volume": 2.0,
+                        "volume": 1.0,
                         "sound_file": "stall.mp3"
                     }
                 ]
