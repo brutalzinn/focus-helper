@@ -9,9 +9,7 @@ require (
 )
 
 require (
-	github.com/ggerganov/whisper.cpp/bindings/go v0.0.0-20250824163423-7745fcf32846
 	github.com/go-vgo/robotgo v0.110.8
-	github.com/gordonklaus/portaudio v0.0.0-20250206071425-98a94950218b
 	github.com/stretchr/testify v1.10.0
 )
 

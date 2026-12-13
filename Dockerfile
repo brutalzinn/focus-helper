@@ -9,7 +9,6 @@ RUN apk add --no-cache \
     cmake \
     pkgconfig \
     alsa-lib-dev \
-    portaudio-dev \
     ffmpeg-dev
 
 # Set working directory
@@ -33,7 +32,6 @@ FROM alpine:latest
 # Install runtime dependencies
 RUN apk add --no-cache \
     alsa-lib \
-    portaudio \
     ffmpeg \
     sox \
     pulseaudio-utils

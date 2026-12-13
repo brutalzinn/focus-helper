@@ -23,7 +23,6 @@ import (
 	"focus-helper/src/pkg/state"
 	"focus-helper/src/pkg/utils"
 	"focus-helper/src/pkg/variables"
-	"focus-helper/src/pkg/voice"
 	"log"
 	"os"
 	"os/signal"
@@ -33,7 +32,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gordonklaus/portaudio"
 	_ "github.com/mattn/go-sqlite3"
 )
 
@@ -49,7 +47,6 @@ func main() {
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	defer utils.ClearTempAudioOnExit()
-	defer portaudio.Terminate()
 
 	appConfig, err := loadConfiguration()
 	if err != nil {
@@ -132,7 +129,6 @@ func main() {
 func loadConfiguration() (*models.Config, error) {
 	debugFlag := flag.Bool("debug", false, "Enable debug mode for faster testing.")
 	profileFlag := flag.String("profile", "default", "Profile name to load from profiles.json.")
-	selectMicrophoneFlag := flag.Bool("select-microphone", false, "Force microphone selection dialog.")
 	dockerModeFlag := flag.Bool("docker", false, "Enable Docker-compatible mode")
 	mcpServerFlag := flag.Bool("mcp", false, "Enable MCP server")
 	mcpPortFlag := flag.Int("mcp-port", 8089, "MCP server port")
@@ -147,14 +143,8 @@ func loadConfiguration() (*models.Config, error) {
 		return nil, err
 	}
 
-	if *selectMicrophoneFlag {
-		cfg.AskForMicrophoneSelection = true
-		cfg.MicrophoneDeviceIndex = -1
-	}
-
 	if *dockerModeFlag {
 		cfg.DockerMode = true
-		cfg.AskForMicrophoneSelection = false
 	}
 
 	if *mcpServerFlag {
@@ -231,24 +221,6 @@ func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	} else {
 		wg.Add(1)
 		go sheduler.SchedulerLoop(ctx, wg, c.appState)
-	}
-
-	if !c.appState.AppConfig.ListenerEnabled {
-		log.Println("Voice command listener is disabled in the config.")
-	} else {
-		err := portaudio.Initialize()
-		if err != nil {
-			log.Printf("Cant initliaze portaudio")
-		}
-		defer portaudio.Terminate()
-		listener, err := voice.NewListener(c.appState)
-		if err != nil {
-			log.Fatalf("Failed to initialize voice listener: %v", err)
-		}
-		registerVoiceCommands(listener, c.appState)
-		wg.Add(1)
-		go listener.ListenContinuously(ctx, wg)
-		log.Println("Voice listener is ready.")
 	}
 
 	if c.mcpServer == nil {
@@ -334,95 +306,6 @@ func setupCustomVariables(appState *state.AppState) {
 		now := time.Now().In(loc)
 		return now.Format(appState.Language.Get("time_format"))
 	})
-}
-
-// /We will move that for  a more simple way to register commands
-// // but for now works and we should concern first into implement unit tests
-// / and integration tests using mcp. Because this program needs be a tool for others llms agents.
-func registerVoiceCommands(listener *voice.Listener, appState *state.AppState) {
-	activationWords := strings.Split(appState.AppConfig.ActivationWord, ",")
-	for i, word := range activationWords {
-		activationWords[i] = strings.TrimSpace(word)
-	}
-
-	listener.RegisterWakeUpWord(func(ctx *voice.CommandContext) {
-		wakeAction := models.ActionConfig{
-			Type: models.ActionYoutubeAudio,
-			///hardcoded urls for testing only porpuses
-			URL: "https://www.youtube.com/watch?v=ECiqZE3JATI",
-		}
-		go actions.Execute(wakeAction)
-		log.Println("App is now awake and ready to receive commands.")
-	}, activationWords)
-
-	listener.RegisterCommand(func(ctx *voice.CommandContext) {
-		log.Println("MAYDAY DETECTED - Triggering Emergency Protocol")
-		newAction := models.ActionConfig{
-			Type: models.ActionSpeak,
-			Text: "Entendi sua solicitação. Vamos vetorizar você até o aeroporto mais próximo. Você deve confirmar com sim ou não.",
-		}
-		actions.Execute(newAction)
-		go func() {
-			select {
-			case response := <-ctx.Response:
-				if strings.Contains(response, "sim") {
-					log.Println("User confirmed Mayday alert.")
-					actions.Execute(models.ActionConfig{
-						Type: models.ActionSpeak,
-						Text: "Protocolo de emergência ativo.",
-					})
-					database.LogMaydayEvent(appState.DB)
-				} else {
-					log.Println("User canceled Mayday alert.")
-					actions.Execute(models.ActionConfig{
-						Type: models.ActionSpeak,
-						Text: "Que bom que está tudo bem.",
-					})
-				}
-			case <-time.After(15 * time.Second):
-				log.Println("Timeout excedido.")
-				actions.Execute(models.ActionConfig{
-					Type: models.ActionSpeak,
-					Text: "Alerta de mayday cancelado",
-				})
-			}
-		}()
-
-	}, strings.Split(appState.Language.Get("command_mayday_words"), ","))
-
-	stopWords := strings.Split(appState.AppConfig.StopWord, ",")
-	for i, word := range stopWords {
-		stopWords[i] = strings.TrimSpace(word)
-	}
-
-	listener.RegisterCommand(func(ctx *voice.CommandContext) {
-		startActions := []models.ActionConfig{
-			{Type: models.ActionStop},
-			{
-				Type:      models.ActionSound,
-				SoundFile: "airplane_communication_start.mp3",
-			},
-		}
-		actions.ExecuteSequence(startActions)
-	}, stopWords)
-
-	listener.RegisterCommand(func(ctx *voice.CommandContext) {
-		log.Println("Time request command detected.")
-		timeAction := models.ActionConfig{
-			Type: models.ActionSpeak,
-			Text: appState.Language.Get("command_time"),
-		}
-		actions.Execute(timeAction)
-	}, strings.Split(appState.Language.Get("command_time_words"), ","))
-
-	listener.RegisterCommand(func(ctx *voice.CommandContext) {
-		log.Println("Focus check command detected.")
-		focusAction := models.ActionConfig{
-			Type: models.ActionSpeak,
-			Text: appState.Language.Get("command_focus"),
-		}
-		actions.Execute(focusAction)
-	}, strings.Split(appState.Language.Get("command_focus_words"), ","))
 }
 
 func ExecuteAfterRandomOddTimeAsync(ctx context.Context, wg *sync.WaitGroup, timeUnit string, min, max int, actionPools []models.ActionConfig) {

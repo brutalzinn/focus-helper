@@ -31,7 +31,6 @@ type ActionConfig struct {
 	StartAt      string     `json:"start_at,omitempty"`
 	EndAt        string     `json:"end_at,omitempty"`
 
-
 	Prompt string `json:"llama_prompt,omitempty"`
 
 	PopupTitle   string `json:"popup_title,omitempty"`
@@ -96,23 +95,12 @@ type Config struct {
 	LogFile                   string            `json:"log_file"`
 	Misc                      MiscConfig        `json:"misc"`
 	AlertLevels               []AlertLevel      `json:"alert_levels"`
-	ListenerEnabled           bool              `json:"listener_enabled"`
-	ActivationWord            string            `json:"activation_word"`
-	StopWord                  string            `json:"stop_word"`
-	VADThreshold              float64           `json:"vad_threshold"`
-	VADSilenceTimeout         Duration          `json:"vad_silence_timeout"`
-	WhisperModelPath          string            `json:"whisper_model_path"`
 	SessionTimeout            Duration          `json:"session_timeout"`
-	MicrophoneDeviceIndex     int               `json:"microphone_device_index"`
-	AskForMicrophoneSelection bool              `json:"ask_for_microphone_selection"`
-
 
 	DockerMode bool `json:"docker_mode"` // true enables Docker-compatible audio handling
-	
 
 	MCPServerEnabled bool `json:"mcp_server_enabled"` // true enables MCP server
 	MCPServerPort    int  `json:"mcp_server_port"`    // MCP server port
-	
 
 	LLMCallInterval Duration `json:"llm_call_interval"` // Interval between LLM calls for actions (e.g., 5 minutes)
 }

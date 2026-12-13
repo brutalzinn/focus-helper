@@ -161,7 +161,7 @@ install_system_deps() {
             sudo apt-get install -y \
                 build-essential \
                 cmake \
-                portaudio19-dev \
+                libxtst-dev \
                 libasound2-dev \
                 pkg-config \
                 wget \
@@ -179,7 +179,7 @@ install_system_deps() {
             sudo yum groupinstall -y "Development Tools"
             sudo yum install -y \
                 cmake \
-                portaudio-devel \
+                libXtst-devel \
                 alsa-lib-devel \
                 pkgconfig \
                 wget \
@@ -197,7 +197,7 @@ install_system_deps() {
             sudo dnf groupinstall -y "Development Tools"
             sudo dnf install -y \
                 cmake \
-                portaudio-devel \
+                libXtst-devel \
                 alsa-lib-devel \
                 pkgconfig \
                 wget \
@@ -214,7 +214,7 @@ install_system_deps() {
             print_warning "Unknown package manager. Please install the following manually:"
             echo "  - build-essential (or equivalent)"
             echo "  - cmake"
-            echo "  - portaudio19-dev (or equivalent)"
+            echo "  - libxtst-dev (or equivalent)"
             echo "  - libasound2-dev (or equivalent)"
             echo "  - pkg-config"
             echo "  - wget, curl, git, make"
@@ -230,7 +230,6 @@ install_system_deps() {
             print_status "Using Homebrew..."
             brew install \
                 cmake \
-                portaudio \
                 pkg-config \
                 wget \
                 curl \
@@ -243,7 +242,6 @@ install_system_deps() {
         else
             print_warning "Homebrew not found. Please install the following manually:"
             echo "  - cmake"
-            echo "  - portaudio"
             echo "  - pkg-config"
             echo "  - wget, curl, git, make"
             echo "  - gcc"
@@ -257,7 +255,6 @@ install_system_deps() {
         echo "  - CMake from https://cmake.org/download/"
         echo "  - Git from https://git-scm.com/download/win"
         echo "  - Visual Studio Build Tools"
-        echo "  - PortAudio (via vcpkg or manual compilation)"
         echo "  - Python 3 from https://python.org/"
         
     else
@@ -375,10 +372,6 @@ run_initial_build() {
     # Update submodules
     print_status "Updating git submodules..."
     git submodule update --init --recursive
-    
-    # Build whisper dependencies
-    print_status "Building whisper dependencies..."
-    make build-whisper
     
     # Build the application
     print_status "Building Focus Helper..."

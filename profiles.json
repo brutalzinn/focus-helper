@@ -142,15 +142,7 @@
                 ]
             }
         ],
-        "listener_enabled": "${FOCUSHELPER_LISTENER_ENABLED:true}",
-        "activation_word": "${FOCUSHELPER_ACTIVATION_WORD:torre controle comando}",
-        "stop_word": "${FOCUSHELPER_STOP_WORD:parar para cancela}",
-        "vad_threshold": 0.02,
-        "vad_silence_timeout": "${FOCUSHELPER_VAD_SILENCE_TIMEOUT:1500ms}",
-        "whisper_model_path": "${FOCUSHELPER_WHISPER_MODEL_PATH:/home/robertocpaes/Projects/Pessoal/focus-helper/whisper.cpp/models/ggml-base.bin}",
         "session_timeout": "${FOCUSHELPER_SESSION_TIMEOUT:1h0m0s}",
-        "microphone_device_index": -1,
-        "ask_for_microphone_selection": "${FOCUSHELPER_ASK_FOR_MICROPHONE_SELECTION:true}",
         "docker_mode": "${FOCUSHELPER_DOCKER_MODE:false}",
         "mcp_server_enabled": "${FOCUSHELPER_MCP_SERVER_ENABLED:true}",
         "mcp_server_port": "${FOCUSHELPER_MCP_SERVER_PORT:8089}",

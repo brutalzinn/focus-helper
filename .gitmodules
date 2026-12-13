@@ -1,9 +1,6 @@
-[submodule "whisper.cpp"]
-	path = whisper.cpp
-	url = https://github.com/ggerganov/whisper.cpp.git
 [submodule "goboeing"]
 	path = goboeing
-	url = git@github.com:brutalzinn/goboeing.git
+	url = https://github.com/brutalzinn/goboeing.git
 [submodule "docs/themes/hugo-theme-techdoc"]
 	path = docs/themes/hugo-theme-techdoc
 	url = https://github.com/thingsym/hugo-theme-techdoc.git

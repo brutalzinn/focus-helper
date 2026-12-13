@@ -153,8 +153,6 @@ func DefaultProfile() models.Config {
 		DatabaseFile:              "./focus_helper.db",
 		LogFile:                   "./focus_helper.log",
 		SessionTimeout:            models.Duration{Duration: 1 * time.Hour},
-		MicrophoneDeviceIndex:     -1, // -1 means not set, will ask user
-		AskForMicrophoneSelection: true,
 		DockerMode:                false,
 		MCPServerEnabled:          true,
 		MCPServerPort:             8089,
