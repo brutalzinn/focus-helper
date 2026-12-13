@@ -31,16 +31,10 @@
         "alert_levels": [
             {
                 "enabled": true,
-                "level": "low",
+                "level": "advisory",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_LOW_THRESHOLD:30m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_ADVISORY_THRESHOLD:30m0s}",
                 "actions": [
-                    {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=-VVML0k5xsk",
-                        "start_at": "0:00",
-                        "end_at": "0:03"
-                    },
                     {
                         "type": "SPEAK_VOICE",
                         "text": "Pilot Alpha One, this is Tower. Just a reminder to check your systems and take a short break if needed."
@@ -49,71 +43,37 @@
             },
             {
                 "enabled": true,
-                "level": "medium",
+                "level": "caution",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_MEDIUM_THRESHOLD:1h30m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:1h30m0s}",
                 "actions": [
                     {
                         "type": "WEBHOOK",
                         "url": "http://localhost:5678/webhook-test/4b89be2a-29bf-4fd8-b716-11171b8c60f0"
                     },
                     {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=-VVML0k5xsk",
-                        "start_at": "0:04",
-                        "end_at": "0:05"
-                    },
-                    {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=-VVML0k5xsk",
-                        "start_at": "0:04",
-                        "end_at": "0:05"
-                    },
-                    {
                         "type": "SPEAK_VOICE",
                         "text": "Pilot Alpha One, you have been in a long focus period. We recommend a break to hydrate and stretch."
-                    },
-                    {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=W5Z-d1Zx02o",
-                        "start_at": "0:17",
-                        "end_at": "0:19"
                     }
                 ]
             },
             {
                 "enabled": true,
-                "level": "high",
+                "level": "warning",
                 "tolerance": 2.5,
-                "threshold": "${FOCUSHELPER_ALERT_HIGH_THRESHOLD:3h0m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:3h0m0s}",
                 "actions": [
-                    {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=8trgESN1Eks"
-                    },
-                    {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=-VVML0k5xsk",
-                        "start_at": "0:04",
-                        "end_at": "0:05"
-                    },
                     {
                         "type": "SPEAK_VOICE",
                         "text": "Pilot Alpha One, we detect signs of high hyperfocus. Take a break now to keep your performance and well-being."
-                    },
-                    {
-                        "type": "YOUTUBE_AUDIO",
-                        "url": "https://www.youtube.com/watch?v=-VVML0k5xsk",
-                        "start_at": "0:04",
-                        "end_at": "0:05"
                     }
                 ]
             },
             {
                 "enabled": true,
-                "level": "critical",
+                "level": "time_critical",
                 "tolerance": 5.0,
-                "threshold": "${FOCUSHELPER_ALERT_CRITICAL_THRESHOLD:6h0m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_TIME_CRITICAL_THRESHOLD:6h0m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",

@@ -4,7 +4,7 @@ A small desktop helper that watches how long you stay focused in your apps and,
 when you pass a threshold, warns you with a Boeing-style cockpit voice.
 
 - **Activity monitor**: robotgo reads the active window every `activity_check_rate`.
-- **Alert levels**: low / medium / high / critical, each with a list of actions
+- **Alert levels**: Boeing crew alert levels (advisory / caution / warning / time_critical), each with a list of actions
   (`SPEAK_VOICE`, `SOUND`, `POPUP`, `YOUTUBE_AUDIO`, `WEBHOOK`, `STOP`).
 - **Voice**: [goboeing](https://github.com/brutalzinn/goboeing) (git submodule), a gRPC
   TTS plugin with offline voice cloning and a cockpit-speaker filter.
@@ -47,7 +47,7 @@ goboeing/bin/goboeing -models goboeing/models &   # TTS plugin on 127.0.0.1:5005
 ```sh
 # list levels
 curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"get_alert_levels"}'
-# fire level 3 (critical)
+# fire level 3 (time_critical)
 curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"trigger_alert","params":{"level_index":3}}'
 ```
 

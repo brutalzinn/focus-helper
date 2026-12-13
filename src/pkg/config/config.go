@@ -147,7 +147,7 @@ func DefaultProfile() models.Config {
 		AlertLevels: []models.AlertLevel{
 			{
 				Enabled:   true,
-				Level:     "low",
+				Level:     "advisory",
 				Threshold: models.Duration{Duration: 45 * time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "alert_level_1.mp3"},
@@ -156,7 +156,7 @@ func DefaultProfile() models.Config {
 			},
 			{
 				Enabled:   true,
-				Level:     "medium",
+				Level:     "caution",
 				Threshold: models.Duration{Duration: 90 * time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "autopilot.mp3"},
@@ -165,7 +165,7 @@ func DefaultProfile() models.Config {
 			},
 			{
 				Enabled:   true,
-				Level:     "high",
+				Level:     "warning",
 				Threshold: models.Duration{Duration: 2*time.Hour + 30*time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "alert_level_3.mp3"},
@@ -175,7 +175,7 @@ func DefaultProfile() models.Config {
 			},
 			{
 				Enabled:   true,
-				Level:     "CRITICAL",
+				Level:     "time_critical",
 				Threshold: models.Duration{Duration: 4 * time.Hour},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSpeak, Text: "Mayday, mayday. Pilot Alpha One, burnout risk detected. Disengage autopilot and take a mandatory break immediately."},

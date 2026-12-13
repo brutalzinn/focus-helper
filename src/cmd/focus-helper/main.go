@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"math/rand"
 
 	"flag"
 	"fmt"
@@ -226,14 +225,6 @@ func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	}
 
 	wg.Add(1)
-	go ExecuteAfterRandomOddTimeAsync(ctx, wg, "minute", 1, 59, []models.ActionConfig{
-		models.ActionConfig{
-			Type: models.ActionYoutubeAudio,
-			URL:  "https://www.youtube.com/watch?v=q47QIEua2eA",
-		},
-	})
-
-	wg.Add(1)
 	go actions.ExecuteSequence(startActions)
 }
 
@@ -284,43 +275,4 @@ func setupCustomVariables(appState *state.AppState) {
 		now := time.Now().In(loc)
 		return now.Format(appState.Language.Get("time_format"))
 	})
-}
-
-func ExecuteAfterRandomOddTimeAsync(ctx context.Context, wg *sync.WaitGroup, timeUnit string, min, max int, actionPools []models.ActionConfig) {
-	defer wg.Done()
-	fmt.Printf("Ambient simulator started\n")
-	for {
-		select {
-		case <-ctx.Done():
-			fmt.Println("Ambient simulator stopped")
-			return
-		default:
-			randomOdd := utils.GenerateRandomOdd(min, max)
-			var waitDuration time.Duration
-			switch timeUnit {
-			case "minute":
-				waitDuration = time.Duration(randomOdd) * time.Minute
-			case "hour":
-				waitDuration = time.Duration(randomOdd) * time.Hour
-			default:
-				waitDuration = time.Duration(randomOdd) * time.Minute
-			}
-			fmt.Printf("Scheduled to execute in %d %s\n", randomOdd, timeUnit)
-			select {
-			case <-ctx.Done():
-				fmt.Println("Ambient simulator stopped during wait")
-				return
-			case <-time.After(waitDuration):
-			}
-			idx := rand.Intn(len(actionPools))
-			nextAction := actionPools[idx]
-			if nextAction.Type == models.ActionYoutubeAudio {
-				startSecond, endSecond := utils.GenerateRandomSquareIntervalVaried(0, 59)
-				nextAction.StartAt = utils.FormatTime(startSecond)
-				nextAction.EndAt = utils.FormatTime(endSecond)
-			}
-			actions.Execute(nextAction)
-			fmt.Println("Action completed, scheduling next execution...")
-		}
-	}
 }

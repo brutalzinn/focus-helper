@@ -61,7 +61,7 @@
       "additionalProperties": false,
       "properties": {
         "enabled": { "$ref": "#/$defs/bool" },
-        "level": { "type": "string", "examples": ["low", "medium", "high", "critical"] },
+        "level": { "type": "string", "description": "Boeing crew alert level, least to most severe: advisory (amber, awareness), caution (amber, timely awareness), warning (red, immediate action), time_critical (red + voice, e.g. PULL UP)", "examples": ["advisory", "caution", "warning", "time_critical"] },
         "threshold": { "$ref": "#/$defs/duration", "description": "Continuous activity before this level fires" },
         "tolerance": { "$ref": "#/$defs/number", "description": "Repeat interval = threshold / tolerance (0 = fire once)" },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }

@@ -15,10 +15,6 @@
   },
   "date_format": "{month} {day}, {year}",
   "time_format": "3:04 PM",
-  "low": "low",
-  "medium": "medium",
-  "high": "high",
-  "critical": "critical",
   "time_periods": {
     "early_morning": "in the early morning",
     "morning": "in the morning",
@@ -45,5 +41,9 @@
   "hour": "hours",
   "minute": "minutes",
   "second": "seconds",
-  "no_hyperfocus": "normal operation"
+  "no_hyperfocus": "normal operation",
+  "advisory": "advisory",
+  "caution": "caution",
+  "warning": "warning",
+  "time_critical": "time critical warning"
 }
