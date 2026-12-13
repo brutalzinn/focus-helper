@@ -62,9 +62,11 @@ func TestClockInWords(t *testing.T) {
 
 func TestDuration(t *testing.T) {
 	cases := map[time.Duration]string{
-		45 * time.Second:                          "45 seconds",
-		3*time.Minute + 2*time.Second:             "3 minutes 2 seconds",
-		2*time.Hour + 5*time.Minute + time.Second: "2 hours 5 minutes 1 seconds",
+		45 * time.Second:                          "forty five seconds",
+		3*time.Minute + 2*time.Second:             "three minutes two seconds",
+		2*time.Hour + 5*time.Minute + time.Second: "two hours five minutes one second",
+		time.Hour + time.Minute:                   "one hour one minute",
+		90 * time.Minute:                          "one hour thirty minutes",
 	}
 	for d, want := range cases {
 		if got := Duration(d); got != want {

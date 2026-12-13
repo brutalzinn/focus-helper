@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 
 	"flag"
 	"fmt"
@@ -32,6 +33,9 @@ type appComponents struct {
 	appState        *state.AppState
 	mcpServer       *mcp.MCPServer
 }
+
+// instanceLock stays referenced so it is never garbage collected and closed.
+var instanceLock io.Closer
 
 func main() {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -130,6 +134,11 @@ func loadConfiguration() (*models.Config, error) {
 
 	cfg, err := config.LoadConfig(*profileFlag, *debugFlag)
 	if err != nil {
+		return nil, err
+	}
+
+	// one instance only: two would speak over each other. Held until exit.
+	if instanceLock, err = utils.SingleInstance(utils.InstanceAddr); err != nil {
 		return nil, err
 	}
 

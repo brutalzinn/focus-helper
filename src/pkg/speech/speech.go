@@ -58,10 +58,37 @@ func Clock(t time.Time) string {
 
 var ones = []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
 	"ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"}
-var tens = []string{"", "", "twenty", "thirty", "forty", "fifty"}
+var tens = []string{"", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"}
 
-// number spells 0-59 in English words.
+// Duration speaks a duration in words, e.g. "two hours five minutes one second".
+// Zero parts are skipped.
+func Duration(d time.Duration) string {
+	h, m, sec := int(d.Hours()), int(d.Minutes())%60, int(d.Seconds())%60
+	var parts []string
+	if h > 0 {
+		parts = append(parts, unit(h, "hour"))
+	}
+	if m > 0 {
+		parts = append(parts, unit(m, "minute"))
+	}
+	if sec > 0 || len(parts) == 0 {
+		parts = append(parts, unit(sec, "second"))
+	}
+	return strings.Join(parts, " ")
+}
+
+func unit(n int, name string) string {
+	if n == 1 {
+		return "one " + name
+	}
+	return number(n) + " " + name + "s"
+}
+
+// number spells 0-99 in English words.
 func number(n int) string {
+	if n >= 100 {
+		return fmt.Sprint(n)
+	}
 	if n < 20 {
 		return ones[n]
 	}
@@ -69,19 +96,6 @@ func number(n int) string {
 		return tens[n/10]
 	}
 	return tens[n/10] + " " + ones[n%10]
-}
-
-// Duration speaks a duration like "2 hours 5 minutes 1 seconds".
-func Duration(d time.Duration) string {
-	h, m, s := int(d.Hours()), int(d.Minutes())%60, int(d.Seconds())%60
-	switch {
-	case h > 0:
-		return fmt.Sprintf("%d hours %d minutes %d seconds", h, m, s)
-	case m > 0:
-		return fmt.Sprintf("%d minutes %d seconds", m, s)
-	default:
-		return fmt.Sprintf("%d seconds", s)
-	}
 }
 
 // Say asks goboeing for the cockpit voice and plays it.
