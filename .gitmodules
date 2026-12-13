@@ -1,6 +1,6 @@
 [submodule "goboeing"]
 	path = goboeing
-	url = git@github.com:brutalzinn/goboeing.git
+	url = https://github.com/brutalzinn/goboeing.git
 [submodule "goyoutube"]
 	path = goyoutube
-	url = git@github.com:brutalzinn/goyoutube.git
+	url = https://github.com/brutalzinn/goyoutube.git
