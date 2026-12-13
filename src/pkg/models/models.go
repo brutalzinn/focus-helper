@@ -14,7 +14,6 @@ type Duration struct {
 
 const (
 	ActionYoutubeAudio ActionType = "YOUTUBE_AUDIO"
-	ActionPopup        ActionType = "POPUP"
 	ActionSound        ActionType = "SOUND"
 	ActionStop         ActionType = "STOP"
 	ActionSpeak        ActionType = "SPEAK_VOICE"
@@ -29,9 +28,6 @@ type ActionConfig struct {
 	Text         string     `json:"text,omitempty"`
 	StartAt      string     `json:"start_at,omitempty"`
 	EndAt        string     `json:"end_at,omitempty"`
-
-	PopupTitle   string `json:"popup_title,omitempty"`
-	PopupMessage string `json:"popup_message,omitempty"`
 
 	URL     string            `json:"url,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
@@ -71,7 +67,6 @@ type Config struct {
 	TimeLocation           string            `json:"time_location"`
 	HyperfocusMinDuration  Duration          `json:"hyperfocus_min_duration"`
 	Username               string            `json:"username"`
-	PersonaName            string            `json:"persona_name"`
 	IdleTimeout            Duration          `json:"idle_timeout"`
 	ActivityCheckRate      Duration          `json:"activity_check_rate"`
 	DatabaseFile           string            `json:"database_file"`

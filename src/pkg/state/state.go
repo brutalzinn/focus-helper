@@ -4,10 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"focus-helper/src/pkg/language"
 	"focus-helper/src/pkg/models"
-	"focus-helper/src/pkg/notifications"
-	"focus-helper/src/pkg/persona"
 	"focus-helper/src/pkg/variables"
 	"sync"
 	"time"
@@ -21,13 +18,10 @@ type AppEvent struct {
 }
 
 type AppState struct {
-	Notifier                 notifications.Notifier
 	Hyperfocus               *models.HyperfocusState
-	Language                 *language.LanguageManager
 	VarProcessor             *variables.Processor
 	DB                       *sql.DB
 	AppConfig                *models.Config
-	Persona                  persona.Persona
 	IsListening              bool
 	IsActionRunning          bool
 	WarnedIndexes            map[int]bool
@@ -41,10 +35,7 @@ type AppState struct {
 
 type AppStateDependencies struct {
 	AppConfig    *models.Config
-	Persona      persona.Persona
 	DB           *sql.DB
-	Notifier     notifications.Notifier
-	Language     *language.LanguageManager
 	VarProcessor *variables.Processor
 }
 
@@ -58,10 +49,7 @@ func NewAppState(deps AppStateDependencies) *AppState {
 		ContinuousUsageStartTime: time.Now(),
 		IsActionRunning:          false,
 		IsListening:              true,
-		Notifier:                 deps.Notifier,
 		AppConfig:                deps.AppConfig,
-		Language:                 deps.Language,
-		Persona:                  deps.Persona,
 		VarProcessor:             deps.VarProcessor,
 		DB:                       deps.DB,
 	}

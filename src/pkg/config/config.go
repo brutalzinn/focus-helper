@@ -134,7 +134,6 @@ func DefaultProfile() models.Config {
 	return models.Config{
 		ProfileName:       "atc_tower",
 		TimeLocation:      "America/Sao_Paulo",
-		PersonaName:       "atc_tower",
 		Username:          "Pilot Alpha One",
 		IdleTimeout:       models.Duration{Duration: 3 * time.Minute},
 		ActivityCheckRate: models.Duration{Duration: 30 * time.Second},
@@ -168,7 +167,6 @@ func DefaultProfile() models.Config {
 				Threshold: models.Duration{Duration: 2*time.Hour + 30*time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "alert_level_3.mp3"},
-					{Type: models.ActionPopup, PopupTitle: "Intense focus alert", PopupMessage: "You have been working continuously for a long time. Consider taking a longer break."},
 					{Type: models.ActionSpeak, Text: "Pilot Alpha One, we detect signs of high hyperfocus. Take a break now to keep your performance and well-being."},
 				},
 			},
@@ -216,9 +214,6 @@ func LoadConfig(profileName string, debug bool) (*models.Config, error) {
 	cfg, err := GetProfileByName(profiles, profileName)
 	if err != nil {
 		return nil, fmt.Errorf("profile '%s' not found: %w", profileName, err)
-	}
-	if cfg.PersonaName == "" {
-		cfg.PersonaName = "atc_tower"
 	}
 
 	if debug {

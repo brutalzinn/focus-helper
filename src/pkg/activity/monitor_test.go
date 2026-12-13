@@ -51,10 +51,8 @@ func TestGetMainSubject(t *testing.T) {
 		"word":   "Writing",
 	}
 
-
 	subject := GetMainSubject(map[string]int{}, associations)
 	assert.Equal(t, "General Use", subject)
-
 
 	frequency := map[string]int{
 		"Browsing": 5,

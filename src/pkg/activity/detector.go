@@ -4,7 +4,6 @@ import (
 	"strings"
 )
 
-
 func DetectSubject(associations map[string]string) string {
 	title := safeGetTitleWithRetry()
 	if title == "" || title == "Unknown" {
@@ -17,7 +16,6 @@ func DetectSubject(associations map[string]string) string {
 	}
 	return "General Use"
 }
-
 
 func GetMainSubject(subjectFrequency map[string]int, associations map[string]string) string {
 	if len(subjectFrequency) == 0 {

@@ -28,7 +28,6 @@
       "properties": {
         "name": { "type": "string", "description": "Profile name, picked with -profile" },
         "username": { "type": "string", "description": "Your callsign, spoken as %username%", "default": "Pilot Alpha One" },
-        "persona_name": { "type": "string", "enum": ["atc_tower"], "default": "atc_tower" },
         "time_location": { "type": "string", "description": "IANA time zone for %time% and %date%", "default": "America/Sao_Paulo" },
         "debug": { "$ref": "#/$defs/bool" },
         "hyperfocus_associations": {
@@ -71,13 +70,11 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["SPEAK_VOICE", "SOUND", "POPUP", "YOUTUBE_AUDIO", "WEBHOOK", "STOP"] },
+        "type": { "enum": ["SPEAK_VOICE", "SOUND", "YOUTUBE_AUDIO", "WEBHOOK", "STOP"] },
         "random_chance": { "type": "number", "minimum": 0, "maximum": 1 },
         "text": { "type": "string", "description": "English text spoken by goboeing. Variables: %username% %time% %date% %level% %activity_duration%" },
         "sound_file": { "type": "string", "description": "File in ~/.config/focushelper/assets" },
         "volume": { "type": "number", "minimum": 0 },
-        "popup_title": { "type": "string" },
-        "popup_message": { "type": "string" },
         "url": { "type": "string" },
         "start_at": { "type": "string" },
         "end_at": { "type": "string" },
@@ -87,7 +84,6 @@
       "allOf": [
         { "if": { "properties": { "type": { "const": "SPEAK_VOICE" } } }, "then": { "required": ["text"] } },
         { "if": { "properties": { "type": { "const": "SOUND" } } }, "then": { "required": ["sound_file"] } },
-        { "if": { "properties": { "type": { "const": "POPUP" } } }, "then": { "required": ["popup_title", "popup_message"] } },
         { "if": { "properties": { "type": { "enum": ["YOUTUBE_AUDIO", "WEBHOOK"] } } }, "then": { "required": ["url"] } }
       ]
     }

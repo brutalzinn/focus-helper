@@ -5,6 +5,7 @@ import (
 	"focus-helper/src/pkg/actions"
 	"focus-helper/src/pkg/database"
 	"focus-helper/src/pkg/models"
+	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
 	"log"
 	"sync"
@@ -117,7 +118,7 @@ func (m *Activity) resetState() {
 
 	action := models.ActionConfig{
 		Type: models.ActionSpeak,
-		Text: m.appState.Language.Get("user_idle_back"),
+		Text: speech.Text("user_idle_back"),
 	}
 	go actions.ExecuteSequence([]models.ActionConfig{action})
 }

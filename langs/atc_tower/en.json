@@ -1,5 +1,0 @@
-{
-  "hello_prompt": "Good day, %username%. This is the tower. Cleared for takeoff.",
-  "user_idle_back": "%username%, welcome back. Resume normal operations, and remember to pace yourself.",
-  "hello_time": "Time is %time%."
-}

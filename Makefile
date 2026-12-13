@@ -39,7 +39,6 @@ test-coverage:
 install: build
 	@sudo install -m 755 $(BINARY_NAME) /usr/local/bin/$(BINARY_NAME)
 	@mkdir -p $(CONFIG_DIR)/assets
-	@cp -r langs views $(CONFIG_DIR)/
 	@cp -n profiles.json $(CONFIG_DIR)/ 2>/dev/null || true
 	@echo "✅ Installed. Put alert sounds in $(CONFIG_DIR)/assets"
 

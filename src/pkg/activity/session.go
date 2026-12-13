@@ -6,16 +6,13 @@ import (
 	"log"
 )
 
-
 type SessionManager struct {
 	appState *state.AppState
 }
 
-
 func NewSessionManager(appState *state.AppState) *SessionManager {
 	return &SessionManager{appState: appState}
 }
-
 
 func (sm *SessionManager) CreateSessionIfNeeded() {
 	if sm.appState.CurrentSessionID == "" {
@@ -30,7 +27,6 @@ func (sm *SessionManager) CreateSessionIfNeeded() {
 	}
 }
 
-
 func (sm *SessionManager) UpdateSessionSubject(subject string) {
 	if sm.appState.CurrentSessionID != "" {
 		if err := database.UpdateSessionSubject(sm.appState.DB, sm.appState.CurrentSessionID, subject); err != nil {
@@ -38,7 +34,6 @@ func (sm *SessionManager) UpdateSessionSubject(subject string) {
 		}
 	}
 }
-
 
 func (sm *SessionManager) EndSession() {
 	if sm.appState.CurrentSessionID != "" {

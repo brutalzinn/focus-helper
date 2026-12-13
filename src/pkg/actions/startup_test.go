@@ -1,8 +1,6 @@
 package actions
 
 import (
-	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -45,22 +43,5 @@ func TestStartupSequence_GreetingIsCacheableAndTimeIsSeparate(t *testing.T) {
 	}
 	if seq[0].Type != models.ActionSound {
 		t.Errorf("first action = %s, want the startup SOUND", seq[0].Type)
-	}
-}
-
-func TestATCTowerTexts_GreetingHasNoVolatileVars(t *testing.T) {
-	b, err := os.ReadFile("../../../langs/atc_tower/en.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]string
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatal(err)
-	}
-	if hasVolatile(m["hello_prompt"]) {
-		t.Errorf("hello_prompt %q must not contain time/date, move it to hello_time", m["hello_prompt"])
-	}
-	if !strings.Contains(m["hello_time"], "%time%") {
-		t.Errorf("hello_time %q should say the time", m["hello_time"])
 	}
 }

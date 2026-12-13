@@ -5,7 +5,7 @@ when you pass a threshold, warns you with a Boeing-style cockpit voice.
 
 - **Activity monitor**: robotgo reads the active window every `activity_check_rate`.
 - **Alert levels**: Boeing crew alert levels (advisory / caution / warning / time_critical), each with a list of actions
-  (`SPEAK_VOICE`, `SOUND`, `POPUP`, `YOUTUBE_AUDIO`, `WEBHOOK`, `STOP`).
+  (`SPEAK_VOICE`, `SOUND`, `YOUTUBE_AUDIO`, `WEBHOOK`, `STOP`).
 - **Voice**: [goboeing](https://github.com/brutalzinn/goboeing) (git submodule), a gRPC
   TTS plugin with offline voice cloning and a cockpit-speaker filter.
 - **YouTube audio**: [goyoutube](https://github.com/brutalzinn/goyoutube) (git submodule), a gRPC
@@ -15,7 +15,7 @@ when you pass a threshold, warns you with a Boeing-style cockpit voice.
 ## Requirements (Debian/Ubuntu/WSL)
 
 ```sh
-sudo apt install -y golang pkg-config libx11-dev libxtst-dev libgtk-3-dev \
+sudo apt install -y golang pkg-config libx11-dev libxtst-dev \
   sox libsox-fmt-mp3 pulseaudio-utils
 # for goyoutube (YOUTUBE_AUDIO actions)
 sudo apt install -y ffmpeg yt-dlp
@@ -29,7 +29,7 @@ On WSL also install `libasound2-plugins libsox-fmt-pulse` so sound reaches WSLg.
 make submodules     # fetch goboeing and goyoutube
 make plugins        # build both plugins (see goboeing/README.md for its voice models)
 make build          # build ./focushelper
-make install        # copies binary + langs + profiles.json to ~/.config/focushelper
+make install        # copies binary + profiles.json to ~/.config/focushelper
 ```
 
 Put your alert sounds (e.g. `stall.mp3`, `airplane_communication_start.mp3`) in

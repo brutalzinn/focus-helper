@@ -15,7 +15,7 @@ import (
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/integrations"
 	"focus-helper/src/pkg/models"
-	"focus-helper/src/pkg/persona"
+	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
 	"focus-helper/src/pkg/youtube"
 )
@@ -71,9 +71,6 @@ func Execute(action models.ActionConfig) error {
 		return executeYouTubeAudio(ctx, action)
 	case models.ActionWebHook:
 		return executeWebHook(ctx, action)
-	case models.ActionPopup:
-		err := currentAppState.Notifier.Popup(action.PopupTitle, action.PopupMessage)
-		return err
 	default:
 		return fmt.Errorf("wrong action: %s", action.Type)
 	}
@@ -98,20 +95,9 @@ func executeSound(ctx context.Context, action models.ActionConfig) error {
 }
 
 func executeSpeakAction(ctx context.Context, action models.ActionConfig) error {
-	done := make(chan error)
+	done := make(chan error, 1)
 	go func() {
-		currentPersona, err := persona.GetPersona(currentAppState.AppConfig.PersonaName, currentAppState.VarProcessor)
-		if err != nil {
-			log.Printf("error on get person: %v", err)
-			done <- err
-			return
-		}
-		finalText, err := currentPersona.GetText(currentAppState.Language, action.Text)
-		if err != nil {
-			done <- err
-			return
-		}
-		done <- currentPersona.ProcessAudio(finalText)
+		done <- speech.Say(currentAppState.VarProcessor.Process(action.Text, ""))
 	}()
 	select {
 	case <-ctx.Done():

@@ -9,12 +9,10 @@ import (
 	"github.com/go-vgo/robotgo"
 )
 
-
 type RobotInterface interface {
 	Location() (int, int)
 	GetTitle() string
 }
-
 
 type RobotWrapper struct{}
 
@@ -26,9 +24,7 @@ func (r RobotWrapper) GetTitle() string {
 	return robotgo.GetTitle()
 }
 
-
 var robot RobotInterface = RobotWrapper{}
-
 
 func safeGetTitle() string {
 	title := ""
@@ -39,18 +35,14 @@ func safeGetTitle() string {
 		}
 	}()
 
-
 	originalStderr := os.Stderr
 	r, w, _ := os.Pipe()
 	os.Stderr = w
 
-
 	title = robot.GetTitle()
-
 
 	w.Close()
 	os.Stderr = originalStderr
-
 
 	io.Copy(io.Discard, r)
 
@@ -59,7 +51,6 @@ func safeGetTitle() string {
 	}
 	return title
 }
-
 
 func safeGetTitleWithRetry() string {
 	maxRetries := 3

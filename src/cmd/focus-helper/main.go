@@ -10,20 +10,16 @@ import (
 	"focus-helper/src/pkg/activity"
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/database"
-	"focus-helper/src/pkg/language"
 	logging "focus-helper/src/pkg/loggin"
 	"focus-helper/src/pkg/mcp"
 	"focus-helper/src/pkg/models"
-	"focus-helper/src/pkg/notifications"
-	"focus-helper/src/pkg/persona"
+	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
 	"focus-helper/src/pkg/utils"
 	"focus-helper/src/pkg/variables"
 	"log"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -51,7 +47,6 @@ func main() {
 
 	logging.SetupLogger(appConfig)
 	log.Println("--- Starting focus helper ---")
-	log.Printf("PERSONA ACTIVE: %s", appConfig.PersonaName)
 
 	if appConfig.DEBUG {
 		log.Println("!!!!!!!!!! RUNNING IN DEBUG MODE !!!!!!!!!!")
@@ -152,27 +147,9 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 		return nil, err
 	}
 
-	notifier := notifications.NewDesktopNotifier()
-
-	variablesProcessor := variables.NewProcessor()
-	currentPersona, err := persona.GetPersona(appConfig.PersonaName, variablesProcessor)
-	if err != nil {
-		return nil, err
-	}
-
-	langsPath := filepath.Join(config.GetUserConfigPath(), "langs")
-	lm, err := language.NewManager(langsPath, appConfig.PersonaName)
-	if err != nil {
-		log.Print("faild to load language manager")
-		return nil, err
-	}
-
 	appStateDependencies := state.AppStateDependencies{
-		Persona:      currentPersona,
-		Language:     lm,
-		VarProcessor: variablesProcessor,
+		VarProcessor: variables.NewProcessor(),
 		DB:           db,
-		Notifier:     notifier,
 		AppConfig:    appConfig,
 	}
 
@@ -213,54 +190,29 @@ func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	}()
 	log.Printf("MCP server started on port %d", c.appState.AppConfig.MCPServerPort)
 
-	go actions.ExecuteSequence(actions.StartupSequence(c.appState.Language.Get))
+	go actions.ExecuteSequence(actions.StartupSequence(speech.Text))
 }
 
 func setupCustomVariables(appState *state.AppState) {
-	appState.VarProcessor.RegisterHandler("level", func(context ...string) string {
+	vp := appState.VarProcessor
+	vp.RegisterHandler("level", func(...string) string {
 		if appState.Hyperfocus != nil {
-			return appState.Language.Get(appState.Hyperfocus.Level)
+			return speech.LevelLabel(appState.Hyperfocus.Level)
 		}
-		return appState.Language.Get("no_hyperfocus")
+		return speech.LevelLabel("")
 	})
+	vp.RegisterHandler("activity_duration", func(...string) string {
+		return speech.Duration(time.Since(appState.ContinuousUsageStartTime))
+	})
+	vp.RegisterHandler("username", func(...string) string { return appState.AppConfig.Username })
+	vp.RegisterHandler("date", func(...string) string { return speech.Date(now(appState)) })
+	vp.RegisterHandler("time", func(...string) string { return speech.Clock(now(appState)) })
+}
 
-	appState.VarProcessor.RegisterHandler("activity_duration", func(context ...string) string {
-		usageDuration := time.Since(appState.ContinuousUsageStartTime)
-		hoursUnit := appState.Language.Get("hour")
-		minutesUnit := appState.Language.Get("minute")
-		secondsUnit := appState.Language.Get("second")
-		formatDuration := utils.FormatDuration(usageDuration, hoursUnit, minutesUnit, secondsUnit)
-		return formatDuration
-	})
-
-	appState.VarProcessor.RegisterHandler("mode", func(context ...string) string {
-		if appState.AppConfig.DEBUG {
-			return appState.Language.Get("debug_on")
-		}
-		return appState.Language.Get("debug_off")
-	})
-
-	appState.VarProcessor.RegisterHandler("username", func(context ...string) string {
-		return appState.AppConfig.Username
-	})
-
-	appState.VarProcessor.RegisterHandler("person", func(context ...string) string {
-		return appState.Persona.GetName()
-	})
-
-	appState.VarProcessor.RegisterHandler("date", func(context ...string) string {
-		now := time.Now()
-		monthName := appState.Language.Get(fmt.Sprintf("months.%d", now.Month()))
-		dateFormat := appState.Language.Get("date_format")
-		result := strings.ReplaceAll(dateFormat, "{day}", fmt.Sprintf("%d", now.Day()))
-		result = strings.ReplaceAll(result, "{month}", monthName)
-		result = strings.ReplaceAll(result, "{year}", fmt.Sprintf("%d", now.Year()))
-		return result
-	})
-
-	appState.VarProcessor.RegisterHandler("time", func(context ...string) string {
-		loc, _ := time.LoadLocation(appState.AppConfig.TimeLocation)
-		now := time.Now().In(loc)
-		return now.Format(appState.Language.Get("time_format"))
-	})
+func now(appState *state.AppState) time.Time {
+	loc, err := time.LoadLocation(appState.AppConfig.TimeLocation)
+	if err != nil {
+		return time.Now()
+	}
+	return time.Now().In(loc)
 }
