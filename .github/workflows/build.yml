@@ -1,0 +1,82 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-amd64
+            ext: .exe
+            libglob: "x86_64-pc-windows-gnu/*.dll"
+          - os: macos-latest
+            name: macos-arm64
+            ext: ""
+            libglob: "aarch64-apple-darwin/*.dylib"
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            goboeing/go.sum
+            goyoutube/go.sum
+
+      - name: Test
+        run: go test ./src/...
+
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          out="$PWD/dist/focushelper-${{ matrix.name }}"
+          mkdir -p "$out"
+          go build -o "$out/focushelper${{ matrix.ext }}" ./src/cmd/focus-helper
+          (cd goboeing && go build -o "$out/goboeing${{ matrix.ext }}" ./cmd/goboeing)
+          (cd goyoutube && go build -o "$out/goyoutube${{ matrix.ext }}" ./cmd/goyoutube)
+          # goboeing needs the sherpa-onnx shared libraries next to it
+          libdir=$(cd goboeing && go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-$([ "${{ runner.os }}" = macOS ] && echo macos || echo windows))/lib
+          cp $libdir/${{ matrix.libglob }} "$out/"
+          if [ "${{ runner.os }}" = macOS ]; then
+            install_name_tool -add_rpath @executable_path "$out/goboeing"
+          fi
+          cp profiles.json profiles.debug.json profiles.schema.json README.md "$out/"
+          ls -la "$out"
+
+      - name: Package
+        run: |
+          cd dist
+          if [ "${{ runner.os }}" = Windows ]; then
+            7z a "focushelper-${{ matrix.name }}.zip" "focushelper-${{ matrix.name }}"
+          else
+            zip -r "focushelper-${{ matrix.name }}.zip" "focushelper-${{ matrix.name }}"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focushelper-${{ matrix.name }}
+          path: dist/focushelper-${{ matrix.name }}.zip
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/focushelper-${{ matrix.name }}.zip

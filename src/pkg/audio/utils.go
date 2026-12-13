@@ -10,8 +10,14 @@ import (
 func playCommand(goos, filename string, volume float64) ([]string, error) {
 	v := fmt.Sprintf("%.2f", volume)
 	switch goos {
-	case "linux", "windows":
+	case "linux":
 		return []string{"play", "-q", filename, "vol", v}, nil
+	case "windows":
+		pct := int(volume*100 + 0.5)
+		if pct > 100 {
+			pct = 100
+		}
+		return []string{"ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", fmt.Sprint(pct), filename}, nil
 	case "darwin":
 		return []string{"afplay", "-v", v, filename}, nil
 	default:
