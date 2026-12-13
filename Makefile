@@ -47,7 +47,7 @@ clean:
 	@rm -f $(BINARY_NAME) $(BINARY_NAME)-debug coverage.out coverage.html
 
 help:
-	@echo "make submodules  - fetch goboeing (and docs theme)"
+	@echo "make submodules  - fetch goboeing and goyoutube"
 	@echo "make build       - build focushelper"
 	@echo "make plugins     - build goboeing (voice) and goyoutube (YouTube audio)"
 	@echo "make run         - run in debug mode"
