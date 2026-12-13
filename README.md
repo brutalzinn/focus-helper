@@ -1,65 +1,56 @@
 # focus-helper
 
-A small desktop helper that watches how long you stay focused in your apps and,
-when you pass a threshold, warns you with a Boeing-style cockpit voice.
+Boeing-style cockpit alerts when you stay focused too long. Voice by the
+[goboeing](https://github.com/brutalzinn/goboeing) plugin, YouTube clips by the
+[goyoutube](https://github.com/brutalzinn/goyoutube) plugin.
 
-- **Activity monitor**: robotgo reads the active window every `activity_check_rate`.
-- **Alert levels**: Boeing crew alert levels (advisory / caution / warning / time_critical), each with a list of actions
-  (`SPEAK_VOICE`, `SOUND`, `YOUTUBE_AUDIO`, `WEBHOOK`, `STOP`).
-- **Voice**: [goboeing](https://github.com/brutalzinn/goboeing) (git submodule), a gRPC
-  TTS plugin with offline voice cloning and a cockpit-speaker filter.
-- **YouTube audio**: [goyoutube](https://github.com/brutalzinn/goyoutube) (git submodule), a gRPC
-  plugin that fetches and caches YouTube audio with yt-dlp for `YOUTUBE_AUDIO` actions.
-- **MCP control server** on port 8089 (JSON-RPC) to trigger alerts and read state.
-
-## Requirements (Debian/Ubuntu/WSL)
+## macOS
 
 ```sh
-sudo apt install -y golang pkg-config libx11-dev libxtst-dev \
-  sox libsox-fmt-mp3 pulseaudio-utils
-# for goyoutube (YOUTUBE_AUDIO actions)
-sudo apt install -y ffmpeg yt-dlp
+xcode-select --install                 # C compiler (robotgo uses cgo)
+brew install go git yt-dlp ffmpeg
+
+git clone --recurse-submodules https://github.com/brutalzinn/focus-helper.git
+cd focus-helper
+make plugins build
+mkdir -p ~/Library/Application\ Support/focushelper/assets
+cp profiles.json ~/Library/Application\ Support/focushelper/
 ```
 
-On WSL also install `libasound2-plugins libsox-fmt-pulse` so sound reaches WSLg.
+Allow your terminal in **System Settings → Privacy & Security → Accessibility**
+(needed to read the active window).
 
-## Build
+## Windows (PowerShell)
 
-```sh
-make submodules     # fetch goboeing and goyoutube
-make plugins        # build both plugins (see goboeing/README.md for its voice models)
-make build          # build ./focushelper
-make install        # copies binary + profiles.json to ~/.config/focushelper
+```powershell
+winget install GoLang.Go Git.Git yt-dlp.yt-dlp Gyan.FFmpeg ChrisBagwell.SoX
+winget install BrechtSanders.WinLibs.POSIX.UCRT   # gcc for cgo
+
+git clone --recurse-submodules https://github.com/brutalzinn/focus-helper.git
+cd focus-helper
+go build -o focushelper.exe ./src/cmd/focus-helper
+cd goboeing;  go build -o bin/goboeing.exe ./cmd/goboeing;   cd ..
+cd goyoutube; go build -o bin/goyoutube.exe ./cmd/goyoutube; cd ..
+mkdir "$env:APPDATA\focushelper\assets"
+copy profiles.json "$env:APPDATA\focushelper\"
 ```
-
-Put your alert sounds (e.g. `stall.mp3`, `airplane_communication_start.mp3`) in
-`~/.config/focushelper/assets/`.
 
 ## Run
 
+1. Put the goboeing voice models in `goboeing/models` (see `goboeing/README.md`).
+2. Put alert sounds (e.g. `stall.mp3`) in the `assets` folder above.
+3. Start the plugins, then focus-helper:
+
 ```sh
-goboeing/bin/goboeing -models goboeing/models &   # voice plugin on 127.0.0.1:50051
-goyoutube/bin/goyoutube &                          # YouTube plugin on 127.0.0.1:50052
-./focushelper                                      # -profile default -debug
+goboeing/bin/goboeing -models goboeing/models
+goyoutube/bin/goyoutube
+./focushelper
 ```
 
-`FOCUSHELPER_GOBOEING_ADDR` and `FOCUSHELPER_GOYOUTUBE_ADDR` change the plugin addresses.
-
-## Trigger alerts
+Trigger an alert to test (level 3 = time_critical):
 
 ```sh
-# list levels
-curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"get_alert_levels"}'
-# fire level 3 (time_critical)
 curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"trigger_alert","params":{"level_index":3}}'
 ```
 
-Other methods: `trigger_hyperfocus`, `get_app_status`, `get_hyperfocus_status`,
-`start_session`, `end_session`, `get_session_history`, `get_statistics`, `ping`.
-
-## Configure
-
-Edit `~/.config/focushelper/profiles.json`. Any value can use `${ENV_VAR:default}`.
-The format is described by [`profiles.schema.json`](profiles.schema.json) (JSON Schema 2020-12); point your editor at it for completion and validation.
-Everything is English only.
-Alert texts are spoken as written; `%username%`, `%time%`, `%date%`, `%level%` and `%activity_duration%` are replaced.
+Alerts and activities are configured in `profiles.json` (see `profiles.schema.json`).
