@@ -11,7 +11,6 @@ import (
 	"time"
 )
 
-
 type Activity struct {
 	lastMouseX         int
 	lastMouseY         int
@@ -19,7 +18,6 @@ type Activity struct {
 	sessionManager     *SessionManager
 	hyperfocusDetector *HyperfocusDetector
 }
-
 
 func NewActivity(appState *state.AppState) *Activity {
 	x, y := robot.Location()
@@ -32,7 +30,6 @@ func NewActivity(appState *state.AppState) *Activity {
 	}
 }
 
-
 func (m *Activity) HasActivity() bool {
 	currentX, currentY := robot.Location()
 	if currentX != m.lastMouseX || currentY != m.lastMouseY {
@@ -42,7 +39,6 @@ func (m *Activity) HasActivity() bool {
 	}
 	return false
 }
-
 
 func (m *Activity) ActivityLoop(ctx context.Context, wg *sync.WaitGroup) {
 	defer wg.Done()
@@ -72,7 +68,6 @@ func (m *Activity) ActivityLoop(ctx context.Context, wg *sync.WaitGroup) {
 	}
 }
 
-
 func (m *Activity) handleActivityCheck(wasActive bool) {
 	if m.HasActivity() {
 		m.appState.LastActivityTime = time.Now()
@@ -96,7 +91,6 @@ func (m *Activity) handleActivityCheck(wasActive bool) {
 	}
 }
 
-
 func (m *Activity) handleSubjectCheck() {
 	if !m.isIdle() {
 		subject := DetectSubject(m.appState.AppConfig.HyperfocusAssociations)
@@ -106,70 +100,13 @@ func (m *Activity) handleSubjectCheck() {
 	}
 }
 
-
 func (m *Activity) determineAlertIndex(usageDuration time.Duration) int {
-	alertIndex := -1
-
-	log.Printf("IA DETECTOR ENABLED: %v", m.appState.AppConfig.IADetectorEnabled)
-
-	if m.appState.AppConfig.IADetectorEnabled && m.appState.LLMAdapter != nil {
-
-		timeSinceLastLLMCall := time.Since(m.appState.LastLLMCallTime)
-		llmInterval := m.appState.AppConfig.LLMCallInterval.Duration
-
-		if timeSinceLastLLMCall < llmInterval {
-			log.Printf("LLM call interval not reached yet. Time since last call: %v, required interval: %v. Using progressive check.",
-				timeSinceLastLLMCall.Round(time.Second), llmInterval)
-			return m.hyperfocusDetector.ProgressiveTimeCheck(usageDuration)
-		}
-
-		history, _ := database.GetRecentHistorySummary(m.appState.DB)
-		if history == "" {
-			log.Println("No history found. Skipping AI analyze, using progressive check.")
-			return m.hyperfocusDetector.ProgressiveTimeCheck(usageDuration)
-		}
-
-		m.appState.AnalyzeMu.Lock()
-		if m.appState.IsAnalyzing {
-			m.appState.AnalyzeMu.Unlock()
-			return -1
-		}
-		m.appState.IsAnalyzing = true
-		m.appState.AnalyzeMu.Unlock()
-
-
-		m.appState.LastLLMCallTime = time.Now()
-
-		go func() {
-			defer func() {
-				m.appState.AnalyzeMu.Lock()
-				m.appState.IsAnalyzing = false
-				m.appState.AnalyzeMu.Unlock()
-			}()
-
-			currentWindow := DetectSubject(m.appState.AppConfig.HyperfocusAssociations)
-			index, err := m.hyperfocusDetector.AnalyzeWithAI(history, currentWindow, usageDuration)
-			if err != nil {
-				log.Printf("AI detector failed: %v. Using progressive time-based fallback.", err)
-				alertIndex = m.hyperfocusDetector.ProgressiveTimeCheck(usageDuration)
-			} else {
-				log.Printf("AI Analyst determined alert index: %d", index)
-				alertIndex = index
-			}
-			m.hyperfocusDetector.CheckHyperfocus(alertIndex, usageDuration)
-		}()
-	} else {
-		alertIndex = m.hyperfocusDetector.ProgressiveTimeCheck(usageDuration)
-	}
-
-	return alertIndex
+	return m.hyperfocusDetector.ProgressiveTimeCheck(usageDuration)
 }
-
 
 func (m *Activity) isIdle() bool {
 	return time.Since(m.appState.LastActivityTime) > m.appState.AppConfig.IdleTimeout.Duration
 }
-
 
 func (m *Activity) resetState() {
 	log.Println("User is back. Reset app state.")
@@ -179,12 +116,11 @@ func (m *Activity) resetState() {
 	m.hyperfocusDetector.resetHyperfocusState()
 
 	action := models.ActionConfig{
-		Type:   models.ActionSpeakIA,
-		Prompt: m.appState.Language.Get("user_idle_back"),
+		Type: models.ActionSpeak,
+		Text: m.appState.Language.Get("user_idle_back"),
 	}
 	actions.Execute(action)
 }
-
 
 func (m *Activity) handleIdle() {
 	log.Println("User became idle. Finalizing session.")

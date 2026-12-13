@@ -25,43 +25,20 @@ func (a *ATCPersona) GetName() string {
 	return "atc_tower"
 }
 
-func (a *ATCPersona) GetSystemPrompt(lm *language.LanguageManager) string {
-	return lm.Get("system_prompt")
-}
-
-func (a *ATCPersona) GetConfirmWord(lm *language.LanguageManager) string {
-	return lm.Get("confirm_word")
-}
-
-func (a *ATCPersona) GetPrompt(lm *language.LanguageManager, context string) (string, error) {
-	templateWithContext := fmt.Sprintf("%s %s", a.GetSystemPrompt(lm), context)
-	finalPrompt := a.proc.Process(templateWithContext, a.GetName())
-	return finalPrompt, nil
-}
-
 func (a *ATCPersona) GetText(lm *language.LanguageManager, context string) (string, error) {
-	finalPrompt := a.proc.Process(context, a.GetName())
-	return finalPrompt, nil
+	return a.proc.Process(context, a.GetName()), nil
 }
 
+// ProcessAudio asks goboeing for the cockpit voice and plays it.
 func (a *ATCPersona) ProcessAudio(text string) error {
-	timestamp := time.Now().UnixNano()
-	backgroundAudioPath := config.GetAssetPath("radio_static.wav")
-	originalFilePath := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR, fmt.Sprintf("%d_%s.wav", timestamp, a.GetName()))
-	tempFiltered := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR, fmt.Sprintf("%d_%s_temp_filter.wav", timestamp, a.GetName()))
-	finalFilePath := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR, fmt.Sprintf("%d_%s_final.wav", timestamp, a.GetName()))
-	defer func() {
-		_ = os.Remove(originalFilePath)
-		_ = os.Remove(tempFiltered)
-		_ = os.Remove(finalFilePath)
-	}()
-	if err := tts.SynthesizeToFile(text, originalFilePath); err != nil {
+	dir := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := audio.ApplyRadioFilter(originalFilePath, tempFiltered); err != nil {
+	path := filepath.Join(dir, fmt.Sprintf("%d_%s.wav", time.Now().UnixNano(), a.GetName()))
+	defer os.Remove(path)
+	if err := tts.SynthesizeToFile(text, path); err != nil {
 		return err
 	}
-	audio.MixWithBackground(tempFiltered, backgroundAudioPath, finalFilePath, 0.4, 1.0)
-	audio.PlaySound(finalFilePath, 1.0)
-	return nil
+	return audio.PlaySound(path, 1.0)
 }

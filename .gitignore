@@ -11,4 +11,6 @@
 *.sqlite
 *.log
 /temp_audio
-/.vscodefocushelper
+/.vscode
+/focushelper
+/focushelper-debug

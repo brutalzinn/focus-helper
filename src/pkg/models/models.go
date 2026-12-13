@@ -18,7 +18,6 @@ const (
 	ActionSound        ActionType = "SOUND"
 	ActionStop         ActionType = "STOP"
 	ActionSpeak        ActionType = "SPEAK_VOICE"
-	ActionSpeakIA      ActionType = "SPEAK_IA"
 	ActionWebHook      ActionType = "WEBHOOK"
 )
 
@@ -49,13 +48,6 @@ type AlertLevel struct {
 	Actions   []ActionConfig `json:"actions"`
 }
 
-type IAModel struct {
-	Model   string            `json:"model"`
-	Type    string            `json:"type"`
-	URL     string            `json:"url"`
-	Headers map[string]string `json:"headers,omitempty"`
-}
-
 type HyperfocusState struct {
 	Level     string    /// determina o nivel do hiperfoco
 	StartTime time.Time /// hora de inicio do hiperfoco
@@ -75,34 +67,26 @@ type Session struct {
 }
 
 type Config struct {
-	ProfileName               string            `json:"name"`
-	HyperfocusAssociations    map[string]string `json:"hyperfocus_associations"`
-	DEBUG                     bool              `json:"debug"`
-	TimeLocation              string            `json:"time_location"`
-	Language                  string            `json:"language"`
-	HyperfocusMinDuration     Duration          `json:"hyperfocus_min_duration"`
-	Username                  string            `json:"username"`
-	PersonaName               string            `json:"persona_name"`
-	IAModel                   IAModel           `json:"iamodel"`
-	IdleTimeout               Duration          `json:"idle_timeout"`
-	ActivityCheckRate         Duration          `json:"activity_check_rate"`
-	MinRandomQuestion         Duration          `json:"min_random_question"`
-	MaxRandomQuestion         Duration          `json:"max_random_question"`
-	ReduceOSSounds            bool              `json:"reduce_os_sounds"`
-	IADetectorEnabled         bool              `json:"ia_detector_enabled"`
-	WellbeingQuestionsEnabled bool              `json:"wellbeing_questions_enabled"`
-	DatabaseFile              string            `json:"database_file"`
-	LogFile                   string            `json:"log_file"`
-	Misc                      MiscConfig        `json:"misc"`
-	AlertLevels               []AlertLevel      `json:"alert_levels"`
-	SessionTimeout            Duration          `json:"session_timeout"`
-
-	DockerMode bool `json:"docker_mode"` // true enables Docker-compatible audio handling
+	ProfileName            string            `json:"name"`
+	HyperfocusAssociations map[string]string `json:"hyperfocus_associations"`
+	DEBUG                  bool              `json:"debug"`
+	TimeLocation           string            `json:"time_location"`
+	Language               string            `json:"language"`
+	HyperfocusMinDuration  Duration          `json:"hyperfocus_min_duration"`
+	Username               string            `json:"username"`
+	PersonaName            string            `json:"persona_name"`
+	IdleTimeout            Duration          `json:"idle_timeout"`
+	ActivityCheckRate      Duration          `json:"activity_check_rate"`
+	ReduceOSSounds         bool              `json:"reduce_os_sounds"`
+	DatabaseFile           string            `json:"database_file"`
+	LogFile                string            `json:"log_file"`
+	Misc                   MiscConfig        `json:"misc"`
+	AlertLevels            []AlertLevel      `json:"alert_levels"`
+	SessionTimeout         Duration          `json:"session_timeout"`
 
 	MCPServerEnabled bool `json:"mcp_server_enabled"` // true enables MCP server
 	MCPServerPort    int  `json:"mcp_server_port"`    // MCP server port
 
-	LLMCallInterval Duration `json:"llm_call_interval"` // Interval between LLM calls for actions (e.g., 5 minutes)
 }
 
 func (d *Duration) UnmarshalJSON(b []byte) (err error) {

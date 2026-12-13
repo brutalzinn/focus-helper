@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"focus-helper/src/pkg/language"
-	"focus-helper/src/pkg/llm"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/notifications"
 	"focus-helper/src/pkg/persona"
@@ -22,8 +21,7 @@ type AppEvent struct {
 }
 
 type AppState struct {
-	Notifier                 *notifications.DesktopNotifier
-	LLMAdapter               llm.LLMAdapter
+	Notifier                 notifications.Notifier
 	Hyperfocus               *models.HyperfocusState
 	Language                 *language.LanguageManager
 	VarProcessor             *variables.Processor
@@ -37,20 +35,16 @@ type AppState struct {
 	EventChannel             chan AppEvent
 	LastActivityTime         time.Time
 	ContinuousUsageStartTime time.Time
-	IsAnalyzing              bool
-	AnalyzeMu                sync.Mutex
 	LastTriggeredLevels      map[int]time.Time
 	CurrentSessionID         string
-	LastLLMCallTime          time.Time
 }
 
 type AppStateDependencies struct {
 	AppConfig    *models.Config
 	Persona      persona.Persona
 	DB           *sql.DB
-	Notifier     *notifications.DesktopNotifier
+	Notifier     notifications.Notifier
 	Language     *language.LanguageManager
-	LLMAdapter   llm.LLMAdapter
 	VarProcessor *variables.Processor
 }
 
@@ -68,7 +62,6 @@ func NewAppState(deps AppStateDependencies) *AppState {
 		AppConfig:                deps.AppConfig,
 		Language:                 deps.Language,
 		Persona:                  deps.Persona,
-		LLMAdapter:               deps.LLMAdapter,
 		VarProcessor:             deps.VarProcessor,
 		DB:                       deps.DB,
 	}

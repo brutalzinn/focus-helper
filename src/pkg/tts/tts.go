@@ -38,7 +38,7 @@ func SynthesizeToFile(text, path string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	r, err := c.Synthesize(ctx, &goboeing.Request{Text: text})
+	r, err := c.Synthesize(ctx, &goboeing.Request{Text: text, Effect: goboeing.EffectCockpit})
 	if err != nil {
 		return fmt.Errorf("goboeing TTS failed: %w", err)
 	}

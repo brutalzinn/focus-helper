@@ -17,7 +17,6 @@ const (
 	SERVER_PORT        = "8088"
 	TEMP_AUDIO_DIR     = "temp_audio"
 	ASSETS_DIR         = "assets"
-	VIEWS_DIR          = "views"
 	PROFILES_FILE_NAME = "profiles.json"
 )
 
@@ -133,30 +132,19 @@ func SaveProfiles(configs []models.Config) error {
 
 func DefaultProfile() models.Config {
 	return models.Config{
-		ProfileName:  "atc_tower",
-		TimeLocation: "America/Sao_Paulo",
-		PersonaName:  "atc_tower",
-		Language:     "pt-br",
-		Username:     "Piloto-Alfa-Um",
-		IAModel: models.IAModel{
-			Type:  "ollama",
-			Model: "llama3.2",
-			URL:   "http://localhost:11434/api/generate",
-		},
-		IdleTimeout:               models.Duration{Duration: 3 * time.Minute},
-		ActivityCheckRate:         models.Duration{Duration: 30 * time.Second},
-		MinRandomQuestion:         models.Duration{Duration: 45 * time.Minute},
-		MaxRandomQuestion:         models.Duration{Duration: 90 * time.Minute},
-		WellbeingQuestionsEnabled: true,
-		ReduceOSSounds:            true,
-		IADetectorEnabled:         false,
-		DatabaseFile:              "./focus_helper.db",
-		LogFile:                   "./focus_helper.log",
-		SessionTimeout:            models.Duration{Duration: 1 * time.Hour},
-		DockerMode:                false,
-		MCPServerEnabled:          true,
-		MCPServerPort:             8089,
-		LLMCallInterval:           models.Duration{Duration: 5 * time.Minute},
+		ProfileName:       "atc_tower",
+		TimeLocation:      "America/Sao_Paulo",
+		PersonaName:       "atc_tower",
+		Language:          "en",
+		Username:          "Pilot Alpha One",
+		IdleTimeout:       models.Duration{Duration: 3 * time.Minute},
+		ActivityCheckRate: models.Duration{Duration: 30 * time.Second},
+		ReduceOSSounds:    true,
+		DatabaseFile:      "./focus_helper.db",
+		LogFile:           "./focus_helper.log",
+		SessionTimeout:    models.Duration{Duration: 1 * time.Hour},
+		MCPServerEnabled:  true,
+		MCPServerPort:     8089,
 		AlertLevels: []models.AlertLevel{
 			{
 				Enabled:   true,
@@ -164,7 +152,7 @@ func DefaultProfile() models.Config {
 				Threshold: models.Duration{Duration: 45 * time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "alert_level_1.mp3"},
-					{Type: models.ActionSpeakIA, Prompt: "Piloto-Alfa-Um, aqui é a Torre. Apenas um lembrete para verificar seus sistemas e fazer uma pequena pausa, se necessário."},
+					{Type: models.ActionSpeak, Text: "Pilot Alpha One, this is Tower. Just a reminder to check your systems and take a short break if needed."},
 				},
 			},
 			{
@@ -173,7 +161,7 @@ func DefaultProfile() models.Config {
 				Threshold: models.Duration{Duration: 90 * time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "autopilot.mp3"},
-					{Type: models.ActionSpeakIA, Prompt: "Piloto-Alfa-Um, você está em um longo período de foco. Recomendamos uma pausa para hidratação e alongamento."},
+					{Type: models.ActionSpeak, Text: "Pilot Alpha One, you have been in a long focus period. We recommend a break to hydrate and stretch."},
 				},
 			},
 			{
@@ -182,8 +170,8 @@ func DefaultProfile() models.Config {
 				Threshold: models.Duration{Duration: 2*time.Hour + 30*time.Minute},
 				Actions: []models.ActionConfig{
 					{Type: models.ActionSound, SoundFile: "alert_level_3.mp3"},
-					{Type: models.ActionPopup, PopupTitle: "Alerta de Foco Intenso", PopupMessage: "Você está trabalhando continuamente por um longo período. Considere fazer uma pausa mais longa."},
-					{Type: models.ActionSpeakIA, Prompt: "Piloto-Alfa-Um, detectamos sinais de hiperfoco. É crucial fazer uma pausa para manter a performance e o bem-estar."},
+					{Type: models.ActionPopup, PopupTitle: "Intense focus alert", PopupMessage: "You have been working continuously for a long time. Consider taking a longer break."},
+					{Type: models.ActionSpeak, Text: "Pilot Alpha One, we detect signs of high hyperfocus. Take a break now to keep your performance and well-being."},
 				},
 			},
 			{
@@ -191,7 +179,7 @@ func DefaultProfile() models.Config {
 				Level:     "CRITICAL",
 				Threshold: models.Duration{Duration: 4 * time.Hour},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSpeakIA, Prompt: "Mayday, Mayday, Mayday. Piloto-Alfa-Um, risco de burnout detectado. Desligue o piloto automático e faça uma pausa obrigatória imediatamente."},
+					{Type: models.ActionSpeak, Text: "Mayday, mayday. Pilot Alpha One, burnout risk detected. Disengage autopilot and take a mandatory break immediately."},
 				},
 			},
 		},
@@ -212,9 +200,6 @@ func GetUserConfigPath() string {
 }
 
 func GetAssetPath(filename string) string {
-	if _, err := os.Stat("/.dockerenv"); err == nil {
-		return filepath.Join("/app", "assets", filename)
-	}
 	return filepath.Join(GetUserConfigPath(), "assets", filename)
 }
 
@@ -234,10 +219,6 @@ func LoadConfig(profileName string, debug bool) (*models.Config, error) {
 	if debug {
 		cfg.DEBUG = true
 		log.Println("DEBUG mode enabled: Overriding time settings for faster testing.")
-		cfg.MinRandomQuestion = models.Duration{Duration: 5 * time.Second}
-		log.Printf("DEBUG: MinRandomQuestion set to %s", cfg.MinRandomQuestion.Duration)
-		cfg.MaxRandomQuestion = models.Duration{Duration: 10 * time.Second}
-		log.Printf("DEBUG: MaxRandomQuestion set to %s", cfg.MaxRandomQuestion.Duration)
 
 		logDir := filepath.Dir(cfg.LogFile)
 		cfg.DatabaseFile = filepath.Join(logDir, "focus_helper_debug.db")

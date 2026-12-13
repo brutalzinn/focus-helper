@@ -64,19 +64,6 @@ func Init(filepath string) (*sql.DB, error) {
 	return db, nil
 }
 
-func LogWellbeingCheck(db *sql.DB, question, answer string) {
-	stmt, err := db.Prepare("INSERT INTO wellbeing_checks(timestamp, question, answer) VALUES(?, ?, ?)")
-	if err != nil {
-		log.Printf("Error preparing statement for wellbeing check: %v", err)
-		return
-	}
-	defer stmt.Close()
-
-	if _, err := stmt.Exec(time.Now(), question, answer); err != nil {
-		log.Printf("Error inserting wellbeing check: %v", err)
-	}
-}
-
 func LogHyperfocusSession(db *sql.DB, startTime, endTime time.Time, subject string) {
 	duration := int(endTime.Sub(startTime).Seconds())
 	log.Printf("Hyperfocus session logged: Subject='%s', Duration=%d seconds", subject, duration)
@@ -282,15 +269,6 @@ func GetSessions(db *sql.DB, limit, offset int) ([]models.Session, error) {
 		sessions = append(sessions, session)
 	}
 	return sessions, nil
-}
-
-func SaveWellbeingResponse(db *sql.DB, questionID, response, sessionID string) error {
-	query := `
-		INSERT INTO wellbeing_checks (timestamp, question, answer, session_id) 
-		VALUES (datetime('now'), ?, ?, ?)
-	`
-	_, err := db.Exec(query, questionID, response, sessionID)
-	return err
 }
 
 func GetStatistics(db *sql.DB) (map[string]any, error) {

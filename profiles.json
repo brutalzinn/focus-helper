@@ -2,38 +2,29 @@
     {
         "name": "${FOCUSHELPER_PROFILE_NAME:default}",
         "hyperfocus_associations": {
-            "Docker": "Sistema/DevOps",
+            "Docker": "System/DevOps",
             "Figma": "Design",
-            "Firefox": "Navegação/Pesquisa",
-            "GoLand": "Programação",
-            "Google Chrome": "Navegação/Pesquisa",
-            "IntelliJ IDEA": "Programação",
-            "Notepad": "Anotação",
-            "PHPStorm": "Programação",
+            "Firefox": "Browsing/Research",
+            "GoLand": "Programming",
+            "Google Chrome": "Browsing/Research",
+            "IntelliJ IDEA": "Programming",
+            "Notepad": "Notes",
+            "PHPStorm": "Programming",
             "Photoshop": "Design",
-            "Terminal": "Sistema/DevOps",
-            "Termius": "Sistema/DevOps",
-            "Visual Studio Code": "Programação",
-            "iTerm": "Sistema/DevOps"
+            "Terminal": "System/DevOps",
+            "Termius": "System/DevOps",
+            "Visual Studio Code": "Programming",
+            "iTerm": "System/DevOps"
         },
         "debug": false,
         "time_location": "${FOCUSHELPER_TIME_LOCATION:America/Sao_Paulo}",
-        "language": "${FOCUSHELPER_LANGUAGE:pt-br}",
+        "language": "${FOCUSHELPER_LANGUAGE:en}",
         "hyperfocus_min_duration": "${FOCUSHELPER_HYPERFOCUS_MIN_DURATION:20m0s}",
-        "username": "${FOCUSHELPER_USERNAME:Piloto-Alfa-Um}",
+        "username": "${FOCUSHELPER_USERNAME:Pilot Alpha One}",
         "persona_name": "${FOCUSHELPER_PERSONA_NAME:atc_tower}",
-        "iamodel": {
-            "model": "${FOCUSHELPER_LLM_MODEL:llama3.2}",
-            "type": "${FOCUSHELPER_LLM_TYPE:ollama}",
-            "url": "${FOCUSHELPER_LLM_URL:http://localhost:11434/api/generate}"
-        },
         "idle_timeout": "${FOCUSHELPER_IDLE_TIMEOUT:3m0s}",
         "activity_check_rate": "${FOCUSHELPER_ACTIVITY_CHECK_RATE:30s}",
-        "min_random_question": "${FOCUSHELPER_MIN_RANDOM_QUESTION:45m0s}",
-        "max_random_question": "${FOCUSHELPER_MAX_RANDOM_QUESTION:1h30m0s}",
         "reduce_os_sounds": true,
-        "ia_detector_enabled": "${FOCUSHELPER_IA_DETECTOR_ENABLED:true}",
-        "wellbeing_questions_enabled": "${FOCUSHELPER_WELLBEING_QUESTIONS_ENABLED:false}",
         "database_file": "${FOCUSHELPER_DATABASE_FILE:./focus_helper.db}",
         "log_file": "${FOCUSHELPER_LOG_FILE:./focus_helper.log}",
         "misc": {
@@ -54,7 +45,7 @@
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Piloto-Alfa-Um, aqui é a Torre. Apenas um lembrete para verificar seus sistemas e fazer uma pequena pausa, se necessário."
+                        "text": "Pilot Alpha One, this is Tower. Just a reminder to check your systems and take a short break if needed."
                     }
                 ]
             },
@@ -82,7 +73,7 @@
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Piloto-Alfa-Um, você está em um longo período de foco. Recomendamos uma pausa para hidratação e alongamento."
+                        "text": "Pilot Alpha One, you have been in a long focus period. We recommend a break to hydrate and stretch."
                     },
                     {
                         "type": "YOUTUBE_AUDIO",
@@ -110,7 +101,7 @@
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Piloto-Alfa-Um, detectamos sinais de hiperfoco alto. É crucial fazer uma pausa para manter a performance e o bem-estar."
+                        "text": "Pilot Alpha One, we detect signs of high hyperfocus. Take a break now to keep your performance and well-being."
                     },
                     {
                         "type": "YOUTUBE_AUDIO",
@@ -128,11 +119,11 @@
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Declare Mayday. Piloto-Alfa-Um, risco de burnout detectado. Desligue o piloto automático e faça uma pausa obrigatória imediatamente."
+                        "text": "Mayday, mayday. Pilot Alpha One, burnout risk detected. Disengage autopilot and take a mandatory break immediately."
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Repetindo, faça uma pausa obrigatória imediatamente."
+                        "text": "I say again, take a mandatory break immediately."
                     },
                     {
                         "type": "SOUND",
@@ -143,9 +134,7 @@
             }
         ],
         "session_timeout": "${FOCUSHELPER_SESSION_TIMEOUT:1h0m0s}",
-        "docker_mode": "${FOCUSHELPER_DOCKER_MODE:false}",
         "mcp_server_enabled": "${FOCUSHELPER_MCP_SERVER_ENABLED:true}",
-        "mcp_server_port": "${FOCUSHELPER_MCP_SERVER_PORT:8089}",
-        "llm_call_interval": "${FOCUSHELPER_LLM_CALL_INTERVAL:5m0s}"
+        "mcp_server_port": "${FOCUSHELPER_MCP_SERVER_PORT:8089}"
     }
 ]

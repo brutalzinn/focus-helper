@@ -3,23 +3,19 @@ package activity
 import (
 	"focus-helper/src/pkg/actions"
 	"focus-helper/src/pkg/database"
-	"focus-helper/src/pkg/llm"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/state"
 	"log"
 	"time"
 )
 
-
 type HyperfocusDetector struct {
 	appState *state.AppState
 }
 
-
 func NewHyperfocusDetector(appState *state.AppState) *HyperfocusDetector {
 	return &HyperfocusDetector{appState: appState}
 }
-
 
 func (hd *HyperfocusDetector) CheckHyperfocus(alertIndex int, usageDuration time.Duration) {
 	log.Printf("Checking hyperfocus... %s", time.Now())
@@ -51,7 +47,6 @@ func (hd *HyperfocusDetector) CheckHyperfocus(alertIndex int, usageDuration time
 	}
 }
 
-
 func (hd *HyperfocusDetector) ProgressiveTimeCheck(usageDuration time.Duration) int {
 	highestIndex := -1
 	for i, level := range hd.appState.AppConfig.AlertLevels {
@@ -61,19 +56,6 @@ func (hd *HyperfocusDetector) ProgressiveTimeCheck(usageDuration time.Duration) 
 	}
 	return highestIndex
 }
-
-
-func (hd *HyperfocusDetector) AnalyzeWithAI(history, currentWindow string, usageDuration time.Duration) (int, error) {
-	return llm.AnalyzeHyperfocus(
-		hd.appState.LLMAdapter,
-		hd.appState.Language.Get("detector_prompt"),
-		len(hd.appState.AppConfig.AlertLevels),
-		history,
-		currentWindow,
-		usageDuration,
-	)
-}
-
 
 func (hd *HyperfocusDetector) HandleIdleTransition() {
 	if hd.appState.Hyperfocus != nil {
@@ -105,7 +87,6 @@ func (hd *HyperfocusDetector) HandleIdleTransition() {
 		}
 	}
 }
-
 
 func (hd *HyperfocusDetector) resetHyperfocusState() {
 	hd.appState.Hyperfocus = nil

@@ -17,25 +17,25 @@ func TestProcessEnvVars_BooleanFields(t *testing.T) {
 			name:     "boolean true with default",
 			input:    `"ia_detector_enabled": "${FOCUSHELPER_IA_DETECTOR_ENABLED:true}"`,
 			envVars:  map[string]string{},
-			expected: `"ia_detector_enabled": "true"`,
+			expected: `"ia_detector_enabled": true`,
 		},
 		{
 			name:     "boolean false with default",
 			input:    `"docker_mode": "${FOCUSHELPER_DOCKER_MODE:false}"`,
 			envVars:  map[string]string{},
-			expected: `"docker_mode": "false"`,
+			expected: `"docker_mode": false`,
 		},
 		{
 			name:     "boolean true from env var",
 			input:    `"ia_detector_enabled": "${FOCUSHELPER_IA_DETECTOR_ENABLED:false}"`,
 			envVars:  map[string]string{"FOCUSHELPER_IA_DETECTOR_ENABLED": "true"},
-			expected: `"ia_detector_enabled": "true"`,
+			expected: `"ia_detector_enabled": true`,
 		},
 		{
 			name:     "boolean false from env var",
 			input:    `"docker_mode": "${FOCUSHELPER_DOCKER_MODE:true}"`,
 			envVars:  map[string]string{"FOCUSHELPER_DOCKER_MODE": "false"},
-			expected: `"docker_mode": "false"`,
+			expected: `"docker_mode": false`,
 		},
 	}
 
@@ -101,22 +101,14 @@ func TestLoadConfigWithEnvVars_Integration(t *testing.T) {
 	tempFile := createTempProfilesFile(t, `[
 		{
 			"name": "test",
-			"ia_detector_enabled": "${FOCUSHELPER_IA_DETECTOR_ENABLED:true}",
-			"docker_mode": "${FOCUSHELPER_DOCKER_MODE:false}",
 			"hyperfocus_min_duration": "${FOCUSHELPER_HYPERFOCUS_MIN_DURATION:20m0s}",
 			"database_file": "${FOCUSHELPER_DATABASE_FILE:./test.db}"
 		}
 	]`)
 	defer os.Remove(tempFile)
-
-
-	os.Setenv("FOCUSHELPER_IA_DETECTOR_ENABLED", "false")
-	os.Setenv("FOCUSHELPER_DOCKER_MODE", "true")
 	os.Setenv("FOCUSHELPER_HYPERFOCUS_MIN_DURATION", "30m0s")
 	os.Setenv("FOCUSHELPER_DATABASE_FILE", "/custom/path.db")
 	defer func() {
-		os.Unsetenv("FOCUSHELPER_IA_DETECTOR_ENABLED")
-		os.Unsetenv("FOCUSHELPER_DOCKER_MODE")
 		os.Unsetenv("FOCUSHELPER_HYPERFOCUS_MIN_DURATION")
 		os.Unsetenv("FOCUSHELPER_DATABASE_FILE")
 	}()
@@ -131,12 +123,6 @@ func TestLoadConfigWithEnvVars_Integration(t *testing.T) {
 	}
 
 	profile := profiles[0]
-	if profile.IADetectorEnabled != false {
-		t.Errorf("Expected IADetectorEnabled to be false, got %v", profile.IADetectorEnabled)
-	}
-	if profile.DockerMode != true {
-		t.Errorf("Expected DockerMode to be true, got %v", profile.DockerMode)
-	}
 	if profile.HyperfocusMinDuration.Duration != 30*time.Minute {
 		t.Errorf("Expected HyperfocusMinDuration to be 30m, got %v", profile.HyperfocusMinDuration.Duration)
 	}
@@ -150,8 +136,6 @@ func TestLoadConfigWithDefaultEnvVars(t *testing.T) {
 	tempFile := createTempProfilesFile(t, `[
 		{
 			"name": "test",
-			"ia_detector_enabled": "${FOCUSHELPER_IA_DETECTOR_ENABLED:true}",
-			"docker_mode": "${FOCUSHELPER_DOCKER_MODE:false}",
 			"hyperfocus_min_duration": "${FOCUSHELPER_HYPERFOCUS_MIN_DURATION:20m0s}",
 			"database_file": "${FOCUSHELPER_DATABASE_FILE:./default.db}"
 		}
@@ -169,12 +153,6 @@ func TestLoadConfigWithDefaultEnvVars(t *testing.T) {
 	}
 
 	profile := profiles[0]
-	if profile.IADetectorEnabled != true {
-		t.Errorf("Expected IADetectorEnabled to be true (default), got %v", profile.IADetectorEnabled)
-	}
-	if profile.DockerMode != false {
-		t.Errorf("Expected DockerMode to be false (default), got %v", profile.DockerMode)
-	}
 	if profile.HyperfocusMinDuration.Duration != 20*time.Minute {
 		t.Errorf("Expected HyperfocusMinDuration to be 20m (default), got %v", profile.HyperfocusMinDuration.Duration)
 	}

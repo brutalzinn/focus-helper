@@ -1,180 +1,60 @@
-# Focus Helper
+# focus-helper
 
-**AI-powered focus management for autistic individuals**
+A small desktop helper that watches how long you stay focused in your apps and,
+when you pass a threshold, warns you with a Boeing-style cockpit voice.
 
-Focus Helper is a sophisticated application designed to help autistic individuals manage their hyperfocus experiences. When hyperfocus becomes overwhelming and requires external intervention, Focus Helper provides intelligent monitoring, voice commands, and automated alerts to help maintain healthy focus patterns.
+- **Activity monitor**: robotgo reads the active window every `activity_check_rate`.
+- **Alert levels**: low / medium / high / critical, each with a list of actions
+  (`SPEAK_VOICE`, `SOUND`, `POPUP`, `YOUTUBE_AUDIO`, `WEBHOOK`, `STOP`).
+- **Voice**: [goboeing](https://github.com/brutalzinn/goboeing) (git submodule), a gRPC
+  TTS plugin with offline voice cloning and a cockpit-speaker filter.
+- **MCP control server** on port 8089 (JSON-RPC) to trigger alerts and read state.
 
-## 🚀 Quick Start
+## Requirements (Debian/Ubuntu/WSL)
 
-```bash
-# Clone the repository
-git clone https://github.com/robertocpaes/focus-helper.git
-cd focus-helper
-
-# Build and install
-make build
-make move
-
-# Start the application
-focushelper --mcp
+```sh
+sudo apt install -y golang pkg-config libx11-dev libxtst-dev libgtk-3-dev \
+  sox libsox-fmt-mp3 pulseaudio-utils
+# optional, for YOUTUBE_AUDIO actions
+sudo apt install -y yt-dlp
 ```
 
-## 📚 Documentation
+On WSL also install `libasound2-plugins libsox-fmt-pulse` so sound reaches WSLg.
 
-**📖 [View Full Documentation](docs/)**
+## Build
 
-Our comprehensive documentation is built with Hugo and includes:
-
-- **[Getting Started](docs/content/getting-started/)** - Quick setup and first run
-- **[Features](docs/content/features/)** - Complete feature overview
-- **[MCP Integration](docs/content/mcp-integration/)** - External tool integration
-- **[Docker Support](docs/content/docker/)** - Containerized deployment
-- **[Examples](docs/content/examples/)** - Practical examples and use cases
-  - [n8n Integration](docs/content/examples/n8n-integration.md) - Workflow automation
-  - [Cursor IDE Integration](docs/CURSOR_INTEGRATION.md) - Code editor integration
-  - [Go Client](docs/content/examples/mcp_client.go) - Go client library
-  - [Python Client](docs/content/examples/mcp_client.py) - Python client library
-
-### Local Documentation
-
-To view the documentation locally:
-
-```bash
-cd docs
-make setup    # First time setup
-make serve    # Start development server
+```sh
+make submodules     # fetch goboeing
+make goboeing       # build the voice plugin (see goboeing/README.md for its models)
+make build          # build ./focushelper
+make install        # copies binary + langs + profiles.json to ~/.config/focushelper
 ```
 
-Then open `http://localhost:1313` in your browser.
+Put your alert sounds (e.g. `stall.mp3`, `airplane_communication_start.mp3`) in
+`~/.config/focushelper/assets/`.
 
-## ✨ Key Features
+## Run
 
-- **🧠 Intelligent Hyperfocus Detection** - AI-powered analysis with configurable alert levels and optimized LLM calls
-- **🎤 Voice Commands** - Natural language voice recognition in Portuguese and English
-- **⏱️ Session Management** - Persistent session tracking with configurable timeouts
-- **🔌 MCP Integration** - Model Context Protocol server for external tool integration
-- **🐳 Docker Support** - Containerized deployment with flexible audio handling
-- **📊 Real-time Monitoring** - Live activity tracking and analytics
-- **⚡ Performance Optimized** - Configurable LLM call intervals to reduce computational overhead
-
-## 🛠️ Installation
-
-### Prerequisites
-
-- **Go 1.21+** (for building from source)
-- **CMake** (for building Whisper.cpp)
-- **PortAudio** (for audio support)
-- **Git** (for cloning the repository)
-
-### Build from Source
-
-```bash
-git clone https://github.com/robertocpaes/focus-helper.git
-cd focus-helper
-make build
-make move
+```sh
+goboeing/bin/goboeing -models goboeing/models &   # TTS plugin on 127.0.0.1:50051
+./focushelper                                      # -profile default -debug
 ```
 
-### Docker
+`FOCUSHELPER_GOBOEING_ADDR` changes the plugin address.
 
-```bash
-docker-compose up --build
+## Trigger alerts
+
+```sh
+# list levels
+curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"get_alert_levels"}'
+# fire level 3 (critical)
+curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"trigger_alert","params":{"level_index":3}}'
 ```
 
-## 🎯 Use Cases
+Other methods: `trigger_hyperfocus`, `get_app_status`, `get_hyperfocus_status`,
+`start_session`, `end_session`, `get_session_history`, `get_statistics`, `ping`.
 
-### For Autistic Individuals
-- **Hyperfocus Management**: Get alerts when focus becomes unhealthy
-- **Break Reminders**: Automated reminders to take breaks
-- **Activity Tracking**: Monitor computer usage patterns
-- **Voice Control**: Hands-free interaction with the system
+## Configure
 
-### For Caregivers
-- **Remote Monitoring**: Track focus sessions via MCP API
-- **Alert Management**: Receive notifications about concerning patterns
-- **Session Analytics**: Understand focus patterns over time
-- **Custom Interventions**: Trigger specific alert levels remotely
-
-### For Developers
-- **MCP Integration**: Build tools that interact with focus sessions
-- **API Access**: Real-time session data and control
-- **Custom Alerts**: Create specialized alert systems
-- **Data Analysis**: Access session data for research
-
-## 🔧 Configuration
-
-Focus Helper stores configuration in:
-- **Linux/macOS**: `~/.config/focushelper/`
-- **Windows**: `%APPDATA%\focushelper\`
-
-Edit `profiles.json` to customize alert levels, voice commands, and other settings.
-
-## 🐳 Docker Support
-
-```bash
-# Basic usage
-docker-compose up
-
-# With custom configuration
-docker-compose -f docker-compose.prod.yml up
-```
-
-See [Docker Documentation](docs/content/docker/) for detailed setup instructions.
-
-## 🔌 API Integration
-
-Focus Helper includes a comprehensive MCP server for external integration:
-
-```bash
-# Start with MCP server
-focushelper --mcp
-
-# Test the API
-curl http://localhost:8089/health
-```
-
-### Example API Usage
-
-```bash
-# Get session information
-curl -X POST http://localhost:8089/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"get_session_info","params":{}}'
-
-# Trigger alert
-curl -X POST http://localhost:8089/mcp \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"trigger_alert","params":{"alert_index":0}}'
-```
-
-## 🤝 Contributing
-
-We welcome contributions! Please see our [Contributing Guidelines](CONTRIBUTING.md) for details.
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **Whisper.cpp** for voice recognition
-- **PortAudio** for cross-platform audio support
-- **Hugo** for documentation
-- **The autistic community** for inspiration and feedback
-
-## 📞 Support
-
-- 📖 **Documentation**: [docs/](docs/)
-- 🐛 **Issues**: [GitHub Issues](https://github.com/robertocpaes/focus-helper/issues)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/robertocpaes/focus-helper/discussions)
-- 📧 **Email**: [Contact us](mailto:support@focus-helper.dev)
-
----
-
-**Ready to get started?** Check out our [Getting Started Guide](docs/content/getting-started/) or explore the [Features](docs/content/features/) section to learn more about what Focus Helper can do for you.
+Edit `~/.config/focushelper/profiles.json`. Any value can use `${ENV_VAR:default}`.
+Alert texts are spoken as written; `%username%`, `%time%`, `%date%`, `%level%` and `%activity_duration%` are replaced.

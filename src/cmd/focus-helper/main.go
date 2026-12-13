@@ -12,14 +12,11 @@ import (
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/database"
 	"focus-helper/src/pkg/language"
-	"focus-helper/src/pkg/llm"
 	logging "focus-helper/src/pkg/loggin"
 	"focus-helper/src/pkg/mcp"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/notifications"
 	"focus-helper/src/pkg/persona"
-	"focus-helper/src/pkg/server"
-	"focus-helper/src/pkg/sheduler"
 	"focus-helper/src/pkg/state"
 	"focus-helper/src/pkg/utils"
 	"focus-helper/src/pkg/variables"
@@ -129,7 +126,6 @@ func main() {
 func loadConfiguration() (*models.Config, error) {
 	debugFlag := flag.Bool("debug", false, "Enable debug mode for faster testing.")
 	profileFlag := flag.String("profile", "default", "Profile name to load from profiles.json.")
-	dockerModeFlag := flag.Bool("docker", false, "Enable Docker-compatible mode")
 	mcpServerFlag := flag.Bool("mcp", false, "Enable MCP server")
 	mcpPortFlag := flag.Int("mcp-port", 8089, "MCP server port")
 	flag.Parse()
@@ -141,10 +137,6 @@ func loadConfiguration() (*models.Config, error) {
 	cfg, err := config.LoadConfig(*profileFlag, *debugFlag)
 	if err != nil {
 		return nil, err
-	}
-
-	if *dockerModeFlag {
-		cfg.DockerMode = true
 	}
 
 	if *mcpServerFlag {
@@ -162,10 +154,6 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 	}
 
 	notifier := notifications.NewDesktopNotifier()
-	llmAdapter, err := llm.NewAdapter(appConfig.IAModel)
-	if err != nil {
-		return nil, err
-	}
 
 	variablesProcessor := variables.NewProcessor()
 	currentPersona, err := persona.GetPersona(appConfig.PersonaName, variablesProcessor)
@@ -183,7 +171,6 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 	appStateDependencies := state.AppStateDependencies{
 		Persona:      currentPersona,
 		Language:     lm,
-		LLMAdapter:   llmAdapter,
 		VarProcessor: variablesProcessor,
 		DB:           db,
 		Notifier:     notifier,
@@ -212,16 +199,7 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	defer wg.Done()
 	wg.Add(1)
-	go server.StartServer(ctx, wg)
-	wg.Add(1)
 	go c.activityMonitor.ActivityLoop(ctx, wg)
-
-	if !c.appState.AppConfig.WellbeingQuestionsEnabled {
-		log.Println("Wellbeing questions disabled.")
-	} else {
-		wg.Add(1)
-		go sheduler.SchedulerLoop(ctx, wg, c.appState)
-	}
 
 	if c.mcpServer == nil {
 		return

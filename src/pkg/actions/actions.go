@@ -47,8 +47,6 @@ func Execute(action models.ActionConfig) error {
 		return executeSound(ctx, action)
 	case models.ActionStop:
 		return StopCurrentActions()
-	case models.ActionSpeakIA:
-		return executeSpeakIAAction(ctx, action)
 	case models.ActionSpeak:
 		return executeSpeakAction(ctx, action)
 	case models.ActionYoutubeAudio:
@@ -81,36 +79,6 @@ func executeSound(ctx context.Context, action models.ActionConfig) error {
 	}
 }
 
-func executeSpeakIAAction(ctx context.Context, action models.ActionConfig) error {
-	done := make(chan error)
-	go func() {
-		currentPersona, err := persona.GetPersona(currentAppState.AppConfig.PersonaName, currentAppState.VarProcessor)
-		if err != nil {
-			done <- fmt.Errorf("failed to get persona: %w", err)
-			return
-		}
-		taskPrompt, _ := currentPersona.GetPrompt(currentAppState.Language, action.Prompt)
-		finalText, err := currentAppState.LLMAdapter.Generate(taskPrompt)
-		if err != nil {
-			log.Printf("WARNING: LLM generation failed, falling back to basic prompt: %v", err)
-		}
-		err = currentPersona.ProcessAudio(finalText)
-		if err != nil {
-			log.Printf("error on processing audio: %v", err)
-			done <- err
-		}
-		done <- nil
-	}()
-	select {
-	case <-ctx.Done():
-		log.Println("Sound action cancelled.")
-		audio.StopCurrentSound()
-		return fmt.Errorf("action cancelled")
-	case err := <-done:
-		return err
-	}
-}
-
 func executeSpeakAction(ctx context.Context, action models.ActionConfig) error {
 	done := make(chan error)
 	go func() {
@@ -118,18 +86,14 @@ func executeSpeakAction(ctx context.Context, action models.ActionConfig) error {
 		if err != nil {
 			log.Printf("error on get person: %v", err)
 			done <- err
+			return
 		}
 		finalText, err := currentPersona.GetText(currentAppState.Language, action.Text)
 		if err != nil {
-			log.Printf("error on processing audio: %v", err)
 			done <- err
+			return
 		}
-		err = currentPersona.ProcessAudio(finalText)
-		if err != nil {
-			log.Printf("error on processing audio: %v", err)
-			done <- err
-		}
-		done <- nil
+		done <- currentPersona.ProcessAudio(finalText)
 	}()
 	select {
 	case <-ctx.Done():

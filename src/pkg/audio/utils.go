@@ -8,7 +8,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"time"
 )
 
 func getSystemVolumeLinux() (string, error) {
@@ -35,26 +34,6 @@ func getSystemVolumeMac() (string, error) {
 		return "", fmt.Errorf("failed to get macos volume: %w", err)
 	}
 	return strings.TrimSpace(string(output)), nil
-}
-
-func getAudioDuration(filePath string) (time.Duration, error) {
-	cmd := exec.Command("ffprobe",
-		"-i", filePath,
-		"-show_entries", "format=duration",
-		"-v", "quiet",
-		"-of", "csv=p=0",
-	)
-
-	output, err := cmd.Output()
-	if err != nil {
-		return 0, fmt.Errorf("error running ffprobe on %s: %w", filePath, err)
-	}
-	durationStr := strings.TrimSpace(string(output))
-	durationFloat, err := strconv.ParseFloat(durationStr, 64)
-	if err != nil {
-		return 0, fmt.Errorf("could not parse duration '%s': %w", durationStr, err)
-	}
-	return time.Duration(durationFloat * float64(time.Second)), nil
 }
 
 func playFile(filename string, volume float64, stopChan chan any, adjustSystemVolume bool) error {

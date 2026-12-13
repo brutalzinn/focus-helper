@@ -173,10 +173,6 @@ func (s *MCPServer) handleMethod(req MCPRequest) MCPResponse {
 		return s.handleUpdateSessionSubject(req)
 	case "get_session_history":
 		return s.handleGetSessionHistory(req)
-	case "get_wellbeing_questions":
-		return s.handleGetWellbeingQuestions(req)
-	case "submit_wellbeing_response":
-		return s.handleSubmitWellbeingResponse(req)
 	case "get_statistics":
 		return s.handleGetStatistics(req)
 	case "ping":
@@ -618,78 +614,6 @@ func (s *MCPServer) handleGetSessionHistory(req MCPRequest) MCPResponse {
 		JSONRPC: "2.0",
 		ID:      req.ID,
 		Result:  sessions,
-	}
-}
-
-func (s *MCPServer) handleGetWellbeingQuestions(req MCPRequest) MCPResponse {
-	enabled := s.appState.AppConfig.WellbeingQuestionsEnabled
-	return MCPResponse{
-		JSONRPC: "2.0",
-		ID:      req.ID,
-		Result: map[string]any{
-			"enabled": enabled,
-		},
-	}
-}
-
-func (s *MCPServer) handleSubmitWellbeingResponse(req MCPRequest) MCPResponse {
-	params, ok := req.Params.(map[string]any)
-	if !ok {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32602,
-				Message: "Invalid params",
-			},
-		}
-	}
-
-	questionID, ok := params["question_id"].(string)
-	if !ok || questionID == "" {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32602,
-				Message: "Invalid params: question_id required",
-			},
-		}
-	}
-
-	response, ok := params["response"].(string)
-	if !ok || response == "" {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32602,
-				Message: "Invalid params: response required",
-			},
-		}
-	}
-
-	err := database.SaveWellbeingResponse(s.db, questionID, response, s.appState.CurrentSessionID)
-	if err != nil {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32603,
-				Message: "Failed to save wellbeing response",
-				Data:    err.Error(),
-			},
-		}
-	}
-
-	return MCPResponse{
-		JSONRPC: "2.0",
-		ID:      req.ID,
-		Result: map[string]any{
-			"question_id":  questionID,
-			"response":     response,
-			"submitted_at": time.Now(),
-		},
 	}
 }
 

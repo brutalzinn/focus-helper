@@ -37,7 +37,7 @@ func (n *DesktopNotifier) Popup(title, message string) error {
 
 func (n *DesktopNotifier) Question(title, message string) (bool, error) {
 	log.Printf("NOTIFICATION (Question): Title='%s', Message='%.30s...'", title, message)
-	return dialog.Message(message).Title(title).YesNo(), nil
+	return dialog.Message("%s", message).Title(title).YesNo(), nil
 }
 
 func (n *DesktopNotifier) Notify(title, message string) error {
