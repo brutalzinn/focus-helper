@@ -213,19 +213,7 @@ func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	}()
 	log.Printf("MCP server started on port %d", c.appState.AppConfig.MCPServerPort)
 
-	startActions := []models.ActionConfig{
-		{
-			Type:      models.ActionSound,
-			SoundFile: "airplane_communication_start.mp3",
-		},
-		{
-			Type: models.ActionSpeak,
-			Text: c.appState.Language.Get("hello_prompt"),
-		},
-	}
-
-	wg.Add(1)
-	go actions.ExecuteSequence(startActions)
+	go actions.ExecuteSequence(actions.StartupSequence(c.appState.Language.Get))
 }
 
 func setupCustomVariables(appState *state.AppState) {
