@@ -54,7 +54,9 @@ jobs:
           (cd goyoutube && go build -o "$out/goyoutube${{ matrix.ext }}" ./cmd/goyoutube)
           # goboeing needs the sherpa-onnx shared libraries next to it
           libdir=$(cd goboeing && go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-$([ "${{ runner.os }}" = macOS ] && echo macos || echo windows))/lib
-          cp $libdir/${{ matrix.libglob }} "$out/"
+          # go list gives a C:\ path on Windows; backslashes break the bash glob
+          if [ "${{ runner.os }}" = Windows ]; then libdir=$(cygpath -u "$libdir"); fi
+          cp "$libdir"/${{ matrix.libglob }} "$out/"
           if [ "${{ runner.os }}" = macOS ]; then
             install_name_tool -add_rpath @executable_path "$out/goboeing"
           fi
