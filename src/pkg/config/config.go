@@ -148,8 +148,7 @@ func DefaultProfile() models.Config {
 				Level:     "advisory",
 				Threshold: models.Duration{Duration: 45 * time.Minute},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSound, SoundFile: "alert_level_1.mp3"},
-					{Type: models.ActionSpeak, Text: "Pilot Alpha One, this is Tower. Just a reminder to check your systems and take a short break if needed."},
+					{Type: models.ActionSpeak, Text: "Advisory. Body check. Focus time %activity_duration%. Drink some water. Do you need the bathroom?"},
 				},
 			},
 			{
@@ -157,25 +156,28 @@ func DefaultProfile() models.Config {
 				Level:     "caution",
 				Threshold: models.Duration{Duration: 90 * time.Minute},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSound, SoundFile: "autopilot.mp3"},
-					{Type: models.ActionSpeak, Text: "Pilot Alpha One, you have been in a long focus period. We recommend a break to hydrate and stretch."},
+					{Type: models.ActionWebHook, URL: "http://localhost:5678/webhook-test/4b89be2a-29bf-4fd8-b716-11171b8c60f0"},
+					{Type: models.ActionSpeak, Text: "Caution. Focus time %activity_duration%. Have you eaten? Break in thirty minutes. Find a good place to stop."},
 				},
 			},
 			{
 				Enabled:   true,
 				Level:     "warning",
-				Threshold: models.Duration{Duration: 2*time.Hour + 30*time.Minute},
+				Tolerance: 7,
+				Threshold: models.Duration{Duration: 105 * time.Minute},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSound, SoundFile: "alert_level_3.mp3"},
-					{Type: models.ActionSpeak, Text: "Pilot Alpha One, we detect signs of high hyperfocus. Take a break now to keep your performance and well-being."},
+					{Type: models.ActionSpeak, Text: "Warning. Break in fifteen minutes. Save your work. Write down your next step so you can come back to it."},
 				},
 			},
 			{
 				Enabled:   true,
 				Level:     "time_critical",
-				Threshold: models.Duration{Duration: 4 * time.Hour},
+				Tolerance: 12,
+				Threshold: models.Duration{Duration: 2 * time.Hour},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSpeak, Text: "Mayday, mayday. Pilot Alpha One, burnout risk detected. Disengage autopilot and take a mandatory break immediately."},
+					{Type: models.ActionSpeak, Text: "Break time now. Your next step is written down, so it is safe to stop."},
+					{Type: models.ActionSpeak, Text: "Stand up. Drink water. Eat something. Rest your eyes."},
+					{Type: models.ActionSound, Volume: 1.0, SoundFile: "stall.mp3"},
 				},
 			},
 		},
