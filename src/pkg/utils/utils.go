@@ -1,11 +1,9 @@
-
 package utils
 
 import (
 	"fmt"
 	"focus-helper/src/pkg/config"
 	"log"
-	"math/rand"
 	"os"
 	"path/filepath"
 	"time"
@@ -37,40 +35,4 @@ func ClearTempAudioOnExit() {
 	} else {
 		fmt.Println("All files inside temp_audio have been cleared.")
 	}
-}
-
-func GenerateRandomOdd(min, max int) int {
-	if min > max {
-		min, max = max, min
-	}
-
-	for {
-		num := rand.Intn(max-min+1) + min
-		if num%2 != 0 {
-			return num
-		}
-	}
-}
-
-func GenerateRandomSquareIntervalVaried(minSec, maxSec int) (int, int) {
-	intervalLengths := []int{10, 15, 20, 30}
-	intervalLength := intervalLengths[rand.Intn(len(intervalLengths))]
-	if maxSec-minSec < intervalLength {
-		return minSec, maxSec
-	}
-	maxStart := maxSec - intervalLength
-	start := rand.Intn(maxStart-minSec+1) + minSec
-	start = (start / intervalLength) * intervalLength
-	end := start + intervalLength
-	if end > maxSec {
-		end = maxSec
-		start = end - intervalLength
-	}
-	return start, end
-}
-
-func FormatTime(seconds int) string {
-	minutes := seconds / 60
-	secs := seconds % 60
-	return fmt.Sprintf("%d:%02d", minutes, secs)
 }

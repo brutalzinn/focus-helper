@@ -185,13 +185,17 @@ func DefaultProfile() models.Config {
 	}
 }
 
+// GetUserConfigPath is ~/.config/focushelper, or FOCUSHELPER_CONFIG_PATH if set.
 func GetUserConfigPath() string {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		log.Fatalf("Error getting user config directory: %v", err)
+	userConfigPath := os.Getenv("FOCUSHELPER_CONFIG_PATH")
+	if userConfigPath == "" {
+		configDir, err := os.UserConfigDir()
+		if err != nil {
+			log.Fatalf("Error getting user config directory: %v", err)
+		}
+		userConfigPath = filepath.Join(configDir, "focushelper")
 	}
-	userConfigPath := filepath.Join(configDir, "focushelper")
-	err = os.MkdirAll(userConfigPath, 0755)
+	err := os.MkdirAll(userConfigPath, 0755)
 	if err != nil {
 		log.Fatalf("Error creating user config directory: %v", err)
 	}
