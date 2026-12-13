@@ -1,18 +1,10 @@
-
-
 package persona
 
 import (
 	"fmt"
-	"path/filepath"
 
-	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/language"
 	"focus-helper/src/pkg/variables"
-)
-
-var (
-	VOICE_MODEL = filepath.Join(config.GetUserConfigPath(), "voices", "pt_BR-cadu-medium.onnx")
 )
 
 type DisplayContent struct {

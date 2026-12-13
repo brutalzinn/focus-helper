@@ -1,17 +1,15 @@
 package persona
 
 import (
-	"bytes"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
 	"focus-helper/src/pkg/audio"
-	"focus-helper/src/pkg/commands"
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/language"
+	"focus-helper/src/pkg/tts"
 	"focus-helper/src/pkg/variables"
 )
 
@@ -57,10 +55,8 @@ func (a *ATCPersona) ProcessAudio(text string) error {
 		_ = os.Remove(tempFiltered)
 		_ = os.Remove(finalFilePath)
 	}()
-	piperCmd := exec.Command("piper", "--model", VOICE_MODEL, "--output_file", originalFilePath)
-	piperCmd.Stdin = bytes.NewBufferString(text)
-	if err := commands.RunCommand(piperCmd); err != nil {
-		return fmt.Errorf("piper TTS failed: %w", err)
+	if err := tts.SynthesizeToFile(text, originalFilePath); err != nil {
+		return err
 	}
 	if err := audio.ApplyRadioFilter(originalFilePath, tempFiltered); err != nil {
 		return err

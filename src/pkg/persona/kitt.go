@@ -1,15 +1,13 @@
 package persona
 
 import (
-	"bytes"
 	"fmt"
 	"focus-helper/src/pkg/audio"
-	"focus-helper/src/pkg/commands"
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/language"
+	"focus-helper/src/pkg/tts"
 	"focus-helper/src/pkg/variables"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 )
@@ -53,10 +51,8 @@ func (k *KittPersona) ProcessAudio(text string) error {
 		_ = os.Remove(originalFilePath)
 		_ = os.Remove(finalFilePath)
 	}()
-	piperCmd := exec.Command("piper", "--model", VOICE_MODEL, "--output_file", originalFilePath)
-	piperCmd.Stdin = bytes.NewBufferString(text)
-	if err := commands.RunCommand(piperCmd); err != nil {
-		return fmt.Errorf("piper TTS failed: %w", err)
+	if err := tts.SynthesizeToFile(text, originalFilePath); err != nil {
+		return err
 	}
 	if err := audio.ApplyRadioFilter(originalFilePath, finalFilePath); err != nil {
 		return err
@@ -69,10 +65,8 @@ func (k *KittPersona) GetDisplayWarn(text string) (*DisplayContent, error) {
 	timestamp := time.Now().UnixNano()
 	originalFilePath := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR, fmt.Sprintf("%d_%s.wav", timestamp, k.GetName()))
 	finalFilePath := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR, fmt.Sprintf("%d_%s_temp_filter.wav", timestamp, k.GetName()))
-	piperCmd := exec.Command("piper", "--model", VOICE_MODEL, "--output_file", originalFilePath)
-	piperCmd.Stdin = bytes.NewBufferString(text)
-	if err := commands.RunCommand(piperCmd); err != nil {
-		return nil, fmt.Errorf("piper TTS failed: %w", err)
+	if err := tts.SynthesizeToFile(text, originalFilePath); err != nil {
+		return nil, err
 	}
 	if err := audio.ApplyRadioFilter(originalFilePath, finalFilePath); err != nil {
 		return nil, err
