@@ -32,11 +32,11 @@
                 "enabled": true,
                 "level": "advisory",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_ADVISORY_THRESHOLD:30m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_ADVISORY_THRESHOLD:25m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Pilot Alpha One, this is Tower. Just a reminder to check your systems and take a short break if needed."
+                        "text": "Advisory. Focus time %activity_duration%. Check hydration and posture."
                     }
                 ]
             },
@@ -44,7 +44,7 @@
                 "enabled": true,
                 "level": "caution",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:1h30m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:50m0s}",
                 "actions": [
                     {
                         "type": "WEBHOOK",
@@ -52,35 +52,35 @@
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Pilot Alpha One, you have been in a long focus period. We recommend a break to hydrate and stretch."
+                        "text": "Caution. Caution. Crew rest due. Focus time %activity_duration%. Plan a short break at the next waypoint."
                     }
                 ]
             },
             {
                 "enabled": true,
                 "level": "warning",
-                "tolerance": 2.5,
-                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:3h0m0s}",
+                "tolerance": 6,
+                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:1h30m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Pilot Alpha One, we detect signs of high hyperfocus. Take a break now to keep your performance and well-being."
+                        "text": "Warning. Warning. Crew fatigue. Focus time %activity_duration%. Divert to the nearest break now."
                     }
                 ]
             },
             {
                 "enabled": true,
                 "level": "time_critical",
-                "tolerance": 5.0,
-                "threshold": "${FOCUSHELPER_ALERT_TIME_CRITICAL_THRESHOLD:6h0m0s}",
+                "tolerance": 12,
+                "threshold": "${FOCUSHELPER_ALERT_TIME_CRITICAL_THRESHOLD:2h0m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Mayday, mayday. Pilot Alpha One, burnout risk detected. Disengage autopilot and take a mandatory break immediately."
+                        "text": "Pull up. Pull up."
                     },
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "I say again, take a mandatory break immediately."
+                        "text": "Too long on task. Disengage and take a break immediately."
                     },
                     {
                         "type": "SOUND",
