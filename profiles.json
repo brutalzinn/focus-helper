@@ -22,7 +22,6 @@
         "username": "${FOCUSHELPER_USERNAME:Pilot Alpha One}",
         "idle_timeout": "${FOCUSHELPER_IDLE_TIMEOUT:3m0s}",
         "activity_check_rate": "${FOCUSHELPER_ACTIVITY_CHECK_RATE:30s}",
-        "reduce_os_sounds": true,
         "database_file": "${FOCUSHELPER_DATABASE_FILE:./focus_helper.db}",
         "log_file": "${FOCUSHELPER_LOG_FILE:./focus_helper.log}",
         "misc": {

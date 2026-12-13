@@ -74,7 +74,6 @@ type Config struct {
 	PersonaName            string            `json:"persona_name"`
 	IdleTimeout            Duration          `json:"idle_timeout"`
 	ActivityCheckRate      Duration          `json:"activity_check_rate"`
-	ReduceOSSounds         bool              `json:"reduce_os_sounds"`
 	DatabaseFile           string            `json:"database_file"`
 	LogFile                string            `json:"log_file"`
 	Misc                   MiscConfig        `json:"misc"`

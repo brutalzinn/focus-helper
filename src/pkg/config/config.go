@@ -138,7 +138,6 @@ func DefaultProfile() models.Config {
 		Username:          "Pilot Alpha One",
 		IdleTimeout:       models.Duration{Duration: 3 * time.Minute},
 		ActivityCheckRate: models.Duration{Duration: 30 * time.Second},
-		ReduceOSSounds:    true,
 		DatabaseFile:      "./focus_helper.db",
 		LogFile:           "./focus_helper.log",
 		SessionTimeout:    models.Duration{Duration: 1 * time.Hour},

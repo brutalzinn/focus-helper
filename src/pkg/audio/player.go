@@ -1,7 +1,6 @@
 package audio
 
 import (
-	"focus-helper/src/pkg/config"
 	"sync"
 )
 
@@ -18,7 +17,7 @@ func PlaySound(filePath string, volume float64) error {
 	}
 	currentAudio.stopChan = stopChan
 	currentAudio.mu.Unlock()
-	err := playFile(filePath, volume, stopChan, config.GetConfig().ReduceOSSounds)
+	err := playFile(filePath, volume, stopChan)
 	currentAudio.mu.Lock()
 	currentAudio.stopChan = nil
 	currentAudio.mu.Unlock()

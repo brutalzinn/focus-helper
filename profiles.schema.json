@@ -41,7 +41,6 @@
         "idle_timeout": { "$ref": "#/$defs/duration", "description": "No input for this long = aircraft on the ground (session ends)" },
         "activity_check_rate": { "$ref": "#/$defs/duration", "description": "How often the active window is sampled" },
         "session_timeout": { "$ref": "#/$defs/duration" },
-        "reduce_os_sounds": { "$ref": "#/$defs/bool", "description": "Duck system volume while an alert plays" },
         "database_file": { "type": "string" },
         "log_file": { "type": "string" },
         "mcp_server_enabled": { "$ref": "#/$defs/bool" },
