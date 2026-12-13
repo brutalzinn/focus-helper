@@ -6,18 +6,18 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"focus-helper/src/pkg/audio"
-	"focus-helper/src/pkg/common"
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/integrations"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/persona"
 	"focus-helper/src/pkg/state"
+	"focus-helper/src/pkg/youtube"
 )
 
 var (
@@ -105,49 +105,29 @@ func executeSpeakAction(ctx context.Context, action models.ActionConfig) error {
 	}
 }
 
+// executeYouTubeAudio gets the clip from the goyoutube plugin and plays it.
 func executeYouTubeAudio(ctx context.Context, action models.ActionConfig) error {
-	done := make(chan error)
+	done := make(chan error, 1)
 	go func() {
-		url := strings.TrimSpace(action.URL)
-		if url == "" {
-			done <- fmt.Errorf("failed to download YouTube audio: %v", url)
-			return
-		}
-		videoID, err := common.GetYouTubeID(url)
-		if err != nil {
+		dir := filepath.Join(config.GetUserConfigPath(), config.TEMP_AUDIO_DIR)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			done <- err
 			return
 		}
-		savePath := filepath.Join(config.GetUserConfigPath(), config.ASSETS_DIR, videoID+".mp3")
-		if _, err := os.Stat(savePath); os.IsNotExist(err) {
-			args := []string{"-x", "--audio-format", "mp3", "-o", savePath, url}
-			if action.StartAt != "" || action.EndAt != "" {
-				start := action.StartAt
-				end := action.EndAt
-				args = append(args, "--postprocessor-args", fmt.Sprintf("-ss %s -to %s", start, end))
-			}
-			cmd := exec.Command("yt-dlp", args...)
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				log.Printf("yt-dlp error: %s", string(out))
-				done <- err
-				return
-			}
-			log.Printf("Downloaded YouTube audio: %s", savePath)
-		} else {
-			log.Printf("Audio already exists, skipping download: %s", savePath)
-		}
-		err = audio.PlaySound(savePath, 1.0)
-		if err != nil {
-			log.Printf("error on processing audio: %v", err)
+		path := filepath.Join(dir, fmt.Sprintf("%d_youtube.mp3", time.Now().UnixNano()))
+		defer os.Remove(path)
+		if err := youtube.FetchToFile(ctx, strings.TrimSpace(action.URL), action.StartAt, action.EndAt, path); err != nil {
 			done <- err
 			return
 		}
-		done <- nil
+		vol := action.Volume
+		if vol == 0 {
+			vol = 1.0
+		}
+		done <- audio.PlaySound(path, vol)
 	}()
 	select {
 	case <-ctx.Done():
-		log.Println("Sound action cancelled.")
 		audio.StopCurrentSound()
 		return fmt.Errorf("action cancelled")
 	case err := <-done:

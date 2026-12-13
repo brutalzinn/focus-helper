@@ -1,4 +1,4 @@
-.PHONY: build build-debug run test test-coverage install clean submodules goboeing help
+.PHONY: build build-debug run test test-coverage install clean submodules goboeing goyoutube plugins help
 
 BINARY_NAME=focushelper
 CONFIG_DIR := $(HOME)/.config/$(BINARY_NAME)
@@ -18,6 +18,12 @@ build-debug:
 
 run:
 	$(GOCMD) run ./src/cmd/focus-helper -debug
+
+plugins: goboeing goyoutube
+
+# Build the goyoutube audio plugin (needs yt-dlp + ffmpeg at runtime)
+goyoutube:
+	@$(MAKE) -C goyoutube build
 
 # Build the goboeing voice plugin (needs its models, see goboeing/README.md)
 goboeing:
@@ -43,7 +49,7 @@ clean:
 help:
 	@echo "make submodules  - fetch goboeing (and docs theme)"
 	@echo "make build       - build focushelper"
-	@echo "make goboeing    - build the goboeing TTS plugin"
+	@echo "make plugins     - build goboeing (voice) and goyoutube (YouTube audio)"
 	@echo "make run         - run in debug mode"
 	@echo "make test        - run tests"
 	@echo "make install     - install binary and config"

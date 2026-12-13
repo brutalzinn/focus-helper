@@ -8,6 +8,8 @@ when you pass a threshold, warns you with a Boeing-style cockpit voice.
   (`SPEAK_VOICE`, `SOUND`, `POPUP`, `YOUTUBE_AUDIO`, `WEBHOOK`, `STOP`).
 - **Voice**: [goboeing](https://github.com/brutalzinn/goboeing) (git submodule), a gRPC
   TTS plugin with offline voice cloning and a cockpit-speaker filter.
+- **YouTube audio**: [goyoutube](https://github.com/brutalzinn/goyoutube) (git submodule), a gRPC
+  plugin that fetches and caches YouTube audio with yt-dlp for `YOUTUBE_AUDIO` actions.
 - **MCP control server** on port 8089 (JSON-RPC) to trigger alerts and read state.
 
 ## Requirements (Debian/Ubuntu/WSL)
@@ -15,8 +17,8 @@ when you pass a threshold, warns you with a Boeing-style cockpit voice.
 ```sh
 sudo apt install -y golang pkg-config libx11-dev libxtst-dev libgtk-3-dev \
   sox libsox-fmt-mp3 pulseaudio-utils
-# optional, for YOUTUBE_AUDIO actions
-sudo apt install -y yt-dlp
+# for goyoutube (YOUTUBE_AUDIO actions)
+sudo apt install -y ffmpeg yt-dlp
 ```
 
 On WSL also install `libasound2-plugins libsox-fmt-pulse` so sound reaches WSLg.
@@ -24,8 +26,8 @@ On WSL also install `libasound2-plugins libsox-fmt-pulse` so sound reaches WSLg.
 ## Build
 
 ```sh
-make submodules     # fetch goboeing
-make goboeing       # build the voice plugin (see goboeing/README.md for its models)
+make submodules     # fetch goboeing and goyoutube
+make plugins        # build both plugins (see goboeing/README.md for its voice models)
 make build          # build ./focushelper
 make install        # copies binary + langs + profiles.json to ~/.config/focushelper
 ```
@@ -36,11 +38,12 @@ Put your alert sounds (e.g. `stall.mp3`, `airplane_communication_start.mp3`) in
 ## Run
 
 ```sh
-goboeing/bin/goboeing -models goboeing/models &   # TTS plugin on 127.0.0.1:50051
+goboeing/bin/goboeing -models goboeing/models &   # voice plugin on 127.0.0.1:50051
+goyoutube/bin/goyoutube &                          # YouTube plugin on 127.0.0.1:50052
 ./focushelper                                      # -profile default -debug
 ```
 
-`FOCUSHELPER_GOBOEING_ADDR` changes the plugin address.
+`FOCUSHELPER_GOBOEING_ADDR` and `FOCUSHELPER_GOYOUTUBE_ADDR` change the plugin addresses.
 
 ## Trigger alerts
 

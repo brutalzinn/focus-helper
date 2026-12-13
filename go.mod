@@ -24,6 +24,7 @@ require (
 	git.sr.ht/~jackmordaunt/go-toast v1.1.2 // indirect
 	github.com/TheTitanrain/w32 v0.0.0-20180517000239-4f5cfb03fabf // indirect
 	github.com/brutalzinn/goboeing v0.0.0
+	github.com/brutalzinn/goyoutube v0.0.0
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dblohm7/wingoes v0.0.0-20240820181039-f2b84150679e // indirect
 	github.com/ebitengine/purego v0.8.3 // indirect
@@ -62,3 +63,5 @@ require (
 )
 
 replace github.com/brutalzinn/goboeing => ./goboeing
+
+replace github.com/brutalzinn/goyoutube => ./goyoutube
