@@ -36,7 +36,40 @@ func LevelLabel(level string) string {
 func Date(t time.Time) string { return t.Format("January 2, 2006") }
 
 // Clock speaks a time like "5:05 PM".
-func Clock(t time.Time) string { return t.Format("3:04 PM") }
+// Spelled out because the voice model misreads digits.
+func Clock(t time.Time) string {
+	h, m := t.Hour()%12, t.Minute()
+	if h == 0 {
+		h = 12
+	}
+	ampm := "AM"
+	if t.Hour() >= 12 {
+		ampm = "PM"
+	}
+	switch {
+	case m == 0:
+		return fmt.Sprintf("%s %s", number(h), ampm)
+	case m < 10:
+		return fmt.Sprintf("%s oh %s %s", number(h), number(m), ampm)
+	default:
+		return fmt.Sprintf("%s %s %s", number(h), number(m), ampm)
+	}
+}
+
+var ones = []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+	"ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"}
+var tens = []string{"", "", "twenty", "thirty", "forty", "fifty"}
+
+// number spells 0-59 in English words.
+func number(n int) string {
+	if n < 20 {
+		return ones[n]
+	}
+	if n%10 == 0 {
+		return tens[n/10]
+	}
+	return tens[n/10] + " " + ones[n%10]
+}
 
 // Duration speaks a duration like "2 hours 5 minutes 1 seconds".
 func Duration(d time.Duration) string {

@@ -225,8 +225,8 @@ func runSequence(actions []models.ActionConfig) {
 		}
 		log.Printf("Executing action %d/%d of sequence...", i+1, len(actions))
 		if err := Execute(action); err != nil {
-			log.Printf("Stopping sequence due to action error: %v", err)
-			return
+			// keep going: one failed action (webhook down, missing sound) must not silence the alert
+			log.Printf("Action %d/%d failed, continuing: %v", i+1, len(actions), err)
 		}
 	}
 }

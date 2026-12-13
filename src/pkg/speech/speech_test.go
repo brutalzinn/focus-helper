@@ -37,8 +37,26 @@ func TestDateAndTime(t *testing.T) {
 	if got := Date(ts); got != "December 13, 2026" {
 		t.Errorf("Date = %q", got)
 	}
-	if got := Clock(ts); got != "5:05 PM" {
+	if got := Clock(ts); got != "five oh five PM" {
 		t.Errorf("Clock = %q", got)
+	}
+}
+
+// The voice model misreads digits ("6:10" came out as "7:00"), so the clock is spoken in words.
+func TestClockInWords(t *testing.T) {
+	loc := time.UTC
+	cases := map[string]string{
+		"18:10": "six ten PM",
+		"19:00": "seven PM",
+		"00:45": "twelve forty five AM",
+		"12:30": "twelve thirty PM",
+		"09:59": "nine fifty nine AM",
+	}
+	for in, want := range cases {
+		ts, _ := time.ParseInLocation("15:04", in, loc)
+		if got := Clock(ts); got != want {
+			t.Errorf("Clock(%s) = %q, want %q", in, got, want)
+		}
 	}
 }
 
