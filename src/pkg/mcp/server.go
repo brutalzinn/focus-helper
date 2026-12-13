@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"focus-helper/src/pkg/actions"
+	"focus-helper/src/pkg/activity"
 	"focus-helper/src/pkg/database"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/state"
@@ -638,7 +639,14 @@ func (s *MCPServer) handleGetStatistics(req MCPRequest) MCPResponse {
 	}
 }
 
+// handlePing is a health check; with params {"subject": "..."} it also reports
+// activity (Claude Code hooks use this).
 func (s *MCPServer) handlePing(req MCPRequest) MCPResponse {
+	if params, ok := req.Params.(map[string]any); ok {
+		if subject, ok := params["subject"].(string); ok && subject != "" {
+			activity.Ping(subject)
+		}
+	}
 	return MCPResponse{
 		JSONRPC: "2.0",
 		ID:      req.ID,

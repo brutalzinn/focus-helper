@@ -56,3 +56,13 @@ curl -s localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"trigger_alert",
 Alerts and activities are configured in `profiles.json` (see `profiles.schema.json`).
 
 For testing, `./focushelper -debug` loads `profiles.debug.json` instead: the same alerts at 20 s, 40 s, 1 min and 1 min 20 s, with debug log and database files.
+
+## Claude Code activity
+
+Work in terminals or WSL is invisible to the mouse/window watcher. A Claude Code hook can report it with the `ping` method:
+
+```sh
+curl -s -m 2 localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"ping","params":{"subject":"Claude: my-project"}}'
+```
+
+Run it from `UserPromptSubmit` and `PostToolUse` hooks in `~/.claude/settings.json`. Each ping counts as activity and names the session.

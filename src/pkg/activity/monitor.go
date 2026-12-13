@@ -32,6 +32,9 @@ func NewActivity(appState *state.AppState) *Activity {
 }
 
 func (m *Activity) HasActivity() bool {
+	if takePing() {
+		return true
+	}
 	currentX, currentY := robot.Location()
 	if currentX != m.lastMouseX || currentY != m.lastMouseY {
 		m.lastMouseX = currentX
@@ -94,7 +97,10 @@ func (m *Activity) handleActivityCheck(wasActive bool) {
 
 func (m *Activity) handleSubjectCheck() {
 	if !m.isIdle() {
-		subject := DetectSubject(m.appState.AppConfig.HyperfocusAssociations)
+		subject := pingSubject(m.appState.AppConfig.IdleTimeout.Duration)
+		if subject == "" {
+			subject = DetectSubject(m.appState.AppConfig.HyperfocusAssociations)
+		}
 		m.appState.SubjectFrequency[subject]++
 		log.Printf("Subject detected: %s. Frequencies: %v", subject, m.appState.SubjectFrequency)
 		m.sessionManager.UpdateSessionSubject(subject)

@@ -20,7 +20,7 @@
         "time_location": "${FOCUSHELPER_TIME_LOCATION:America/Sao_Paulo}",
         "hyperfocus_min_duration": "${FOCUSHELPER_HYPERFOCUS_MIN_DURATION:20m0s}",
         "username": "${FOCUSHELPER_USERNAME:Pilot Alpha One}",
-        "idle_timeout": "${FOCUSHELPER_IDLE_TIMEOUT:3m0s}",
+        "idle_timeout": "${FOCUSHELPER_IDLE_TIMEOUT:10m0s}",
         "activity_check_rate": "${FOCUSHELPER_ACTIVITY_CHECK_RATE:30s}",
         "database_file": "${FOCUSHELPER_DATABASE_FILE:./focus_helper.db}",
         "log_file": "${FOCUSHELPER_LOG_FILE:./focus_helper.log}",
