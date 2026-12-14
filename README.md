@@ -119,4 +119,4 @@ Work in terminals or WSL is invisible to the mouse/window watcher. A Claude Code
 curl -s -m 2 localhost:8089/mcp -d '{"jsonrpc":"2.0","id":1,"method":"ping","params":{"subject":"Claude: my-project"}}'
 ```
 
-Run it from `UserPromptSubmit` and `PostToolUse` hooks in `~/.claude/settings.json`. Each ping counts as activity and names the session; with no ping, mouse or window change for `idle_timeout` (10 min) the session ends. The hook prints nothing, so it adds no tokens to Claude's context.
+`scripts/claude-ping.sh` does this, naming the session after its project folder. Run it from `UserPromptSubmit` and `PostToolUse` hooks in `~/.claude/settings.json` (with `"async": true`). Each ping counts as activity and names the session; with no ping, mouse or window change for `idle_timeout` (10 min) the session ends. The hook prints nothing, so it adds no tokens to Claude's context.
