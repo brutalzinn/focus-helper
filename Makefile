@@ -1,7 +1,11 @@
 .PHONY: build build-debug run test test-coverage install clean submodules goboeing goyoutube plugins help
 
 BINARY_NAME=focushelper
+ifeq ($(shell uname),Darwin)
+CONFIG_DIR := $(HOME)/Library/Application Support/$(BINARY_NAME)
+else
 CONFIG_DIR := $(HOME)/.config/$(BINARY_NAME)
+endif
 GOCMD=go
 
 .DEFAULT_GOAL := help
@@ -38,8 +42,8 @@ test-coverage:
 
 install: build
 	@sudo install -m 755 $(BINARY_NAME) /usr/local/bin/$(BINARY_NAME)
-	@mkdir -p $(CONFIG_DIR)/assets
-	@cp -n profiles.json profiles.debug.json $(CONFIG_DIR)/ 2>/dev/null || true
+	@mkdir -p "$(CONFIG_DIR)/assets"
+	@cp -n profiles.json profiles.debug.json "$(CONFIG_DIR)/" 2>/dev/null || true
 	@echo "✅ Installed. Put alert sounds in $(CONFIG_DIR)/assets"
 
 clean:
