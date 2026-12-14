@@ -9,9 +9,14 @@ import (
 	"time"
 
 	goboeing "github.com/brutalzinn/goboeing/client"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const defaultAddr = "127.0.0.1:50051"
+
+// startupWait covers goboeing still starting (focus-helper launches it as a plugin).
+const startupWait = 30 * time.Second
 
 var (
 	once   sync.Once
@@ -38,7 +43,12 @@ func SynthesizeToFile(text, path string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	r, err := c.Synthesize(ctx, &goboeing.Request{Text: text, Effect: goboeing.EffectCockpit})
+	req := &goboeing.Request{Text: text, Effect: goboeing.EffectCockpit}
+	r, err := c.Synthesize(ctx, req)
+	for until := time.Now().Add(startupWait); status.Code(err) == codes.Unavailable && time.Now().Before(until); {
+		time.Sleep(time.Second)
+		r, err = c.Synthesize(ctx, req)
+	}
 	if err != nil {
 		return fmt.Errorf("goboeing TTS failed: %w", err)
 	}

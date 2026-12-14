@@ -14,6 +14,7 @@ import (
 	logging "focus-helper/src/pkg/loggin"
 	"focus-helper/src/pkg/mcp"
 	"focus-helper/src/pkg/models"
+	"focus-helper/src/pkg/plugins"
 	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
 	"focus-helper/src/pkg/utils"
@@ -183,6 +184,7 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 
 func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	defer wg.Done()
+	plugins.Start(ctx, wg, c.appState.AppConfig.Plugins)
 	wg.Add(1)
 	go c.activityMonitor.ActivityLoop(ctx, wg)
 

@@ -71,6 +71,44 @@ Audio: `play` (sox) on Linux, `afplay` on macOS, `ffplay` on Windows. The system
 
 Alerts and activities are configured in `profiles.json` (see `profiles.schema.json`).
 
+### Let focus-helper run the plugins
+
+List them under `plugins` in your profile and focus-helper starts them, restarts any that exit,
+and stops them when it exits. Relative paths are relative to the `focushelper` binary's folder:
+
+```json
+"plugins": [
+    { "name": "goboeing",  "command": "goboeing/bin/goboeing", "args": ["-models", "models"], "dir": "goboeing" },
+    { "name": "goyoutube", "command": "goyoutube/bin/goyoutube", "dir": "goyoutube" }
+]
+```
+
+Leave it out when the plugins run elsewhere (e.g. inside WSL).
+
+### Start at login (macOS)
+
+`~/Library/LaunchAgents/com.focushelper.app.plist`, with your clone's path:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>com.focushelper.app</string>
+<key>ProgramArguments</key><array><string>/path/to/focus-helper/focushelper</string></array>
+<key>WorkingDirectory</key><string>/path/to/focus-helper</string>
+<key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/bin:/bin</string></dict>
+<key>RunAtLoad</key><true/>
+<key>KeepAlive</key><true/>
+<key>ProcessType</key><string>Interactive</string>
+<key>StandardOutPath</key><string>/tmp/focushelper.log</string>
+<key>StandardErrorPath</key><string>/tmp/focushelper.log</string>
+</dict></plist>
+```
+
+`launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.focushelper.app.plist` starts it now;
+`launchctl bootout gui/$(id -u)/com.focushelper.app` stops it (and its plugins). Allow the
+`focushelper` binary itself under **Accessibility**, since launchd, not your terminal, runs it.
+
 For testing, `./focushelper -debug` loads `profiles.debug.json` instead: the same alerts at 20 s, 40 s, 1 min and 1 min 20 s, with debug log and database files.
 
 ## Claude Code activity

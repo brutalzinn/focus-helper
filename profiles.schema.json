@@ -44,6 +44,20 @@
         "log_file": { "type": "string" },
         "mcp_server_enabled": { "$ref": "#/$defs/bool" },
         "mcp_server_port": { "$ref": "#/$defs/int" },
+        "plugins": {
+          "type": "array",
+          "description": "Plugin processes focus-helper starts, restarts if they exit, and stops on shutdown. Relative paths are relative to the focushelper binary's folder.",
+          "items": {
+            "type": "object",
+            "required": ["name", "command"],
+            "properties": {
+              "name": { "type": "string" },
+              "command": { "type": "string" },
+              "args": { "type": "array", "items": { "type": "string" } },
+              "dir": { "type": "string" }
+            }
+          }
+        },
         "misc": { "type": "object" },
         "alert_levels": {
           "type": "array",

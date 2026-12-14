@@ -78,6 +78,16 @@ type Config struct {
 	MCPServerEnabled bool `json:"mcp_server_enabled"` // true enables MCP server
 	MCPServerPort    int  `json:"mcp_server_port"`    // MCP server port
 
+	Plugins []PluginConfig `json:"plugins,omitempty"` // processes started and stopped with focus-helper
+}
+
+// PluginConfig is a plugin process (goboeing, goyoutube) that focus-helper runs.
+// Relative command and dir are relative to the focushelper binary's folder.
+type PluginConfig struct {
+	Name    string   `json:"name"`
+	Command string   `json:"command"`
+	Args    []string `json:"args,omitempty"`
+	Dir     string   `json:"dir,omitempty"`
 }
 
 func (d *Duration) UnmarshalJSON(b []byte) (err error) {
