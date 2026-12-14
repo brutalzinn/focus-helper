@@ -1,0 +1,100 @@
+package mcp
+
+import (
+	"encoding/json"
+	"strings"
+)
+
+// The MCP protocol (initialize, tools/list, tools/call) on top of the plain JSON-RPC
+// methods, so Claude Code and other MCP clients can use focus-helper as a server.
+// Each tool is one of the plain methods, called with the tool's arguments as params.
+
+const protocolVersion = "2025-06-18"
+
+type tool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+func schema(props map[string]any, required ...string) map[string]any {
+	s := map[string]any{"type": "object", "properties": props}
+	if len(required) > 0 {
+		s["required"] = required
+	}
+	return s
+}
+
+var (
+	str = map[string]any{"type": "string"}
+	num = map[string]any{"type": "number"}
+)
+
+var tools = []tool{
+	{"get_session_info", "Current focus session: subject, duration, hyperfocus level, idle time.", schema(nil)},
+	{"get_alert_levels", "Configured alert levels with their index, threshold and tolerance.", schema(nil)},
+	{"trigger_alert", "Play an alert level now (0 = advisory … 3 = time_critical).", schema(map[string]any{"level_index": num}, "level_index")},
+	{"trigger_hyperfocus", "Enter hyperfocus at the named alert level.", schema(map[string]any{"level": str}, "level")},
+	{"get_hyperfocus_status", "Whether hyperfocus is active, its level and duration.", schema(nil)},
+	{"get_app_status", "focus-helper uptime, activity, session counts and configuration.", schema(nil)},
+	{"start_session", "Start a focus session, optionally naming its subject.", schema(map[string]any{"subject": str})},
+	{"end_session", "End the current focus session.", schema(nil)},
+	{"update_session_subject", "Rename what the current session is about.", schema(map[string]any{"subject": str}, "subject")},
+	{"get_session_history", "Past focus sessions, newest first.", schema(map[string]any{"limit": num, "offset": num})},
+	{"get_statistics", "Focus totals and averages.", schema(nil)},
+	{"ping", "Report activity now; subject names what is being worked on.", schema(map[string]any{"subject": str})},
+}
+
+// isNotification is a JSON-RPC message that expects no reply.
+func isNotification(req MCPRequest) bool {
+	return req.ID == nil && strings.HasPrefix(req.Method, "notifications/")
+}
+
+func (s *MCPServer) handleProtocol(req MCPRequest) (MCPResponse, bool) {
+	ok := func(result any) (MCPResponse, bool) {
+		return MCPResponse{JSONRPC: "2.0", ID: req.ID, Result: result}, true
+	}
+	switch req.Method {
+	case "initialize":
+		return ok(map[string]any{
+			"protocolVersion": protocolVersion,
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"serverInfo":      map[string]any{"name": "focus-helper", "version": "1.0.0"},
+		})
+	case "tools/list":
+		return ok(map[string]any{"tools": tools})
+	case "tools/call":
+		return ok(s.callTool(req))
+	}
+	return MCPResponse{}, false
+}
+
+// callTool runs the plain method named by the tool and wraps its result as MCP content.
+func (s *MCPServer) callTool(req MCPRequest) map[string]any {
+	p, _ := req.Params.(map[string]any)
+	name, _ := p["name"].(string)
+	known := false
+	for _, t := range tools {
+		known = known || t.Name == name
+	}
+	if !known {
+		return toolResult("unknown tool: "+name, true)
+	}
+	args, _ := p["arguments"].(map[string]any)
+	if args == nil {
+		args = map[string]any{}
+	}
+	resp := s.handleMethod(MCPRequest{JSONRPC: "2.0", ID: req.ID, Method: name, Params: args})
+	if resp.Error != nil {
+		return toolResult(resp.Error.Message, true)
+	}
+	b, _ := json.Marshal(resp.Result)
+	return toolResult(string(b), false)
+}
+
+func toolResult(text string, isError bool) map[string]any {
+	return map[string]any{
+		"content": []map[string]any{{"type": "text", "text": text}},
+		"isError": isError,
+	}
+}

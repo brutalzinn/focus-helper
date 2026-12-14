@@ -147,7 +147,15 @@ func (s *MCPServer) handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := s.handleMethod(req)
+	if isNotification(req) {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+
+	response, ok := s.handleProtocol(req)
+	if !ok {
+		response = s.handleMethod(req)
+	}
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(response)
 }
