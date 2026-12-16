@@ -18,20 +18,103 @@ const (
 	ActionStop         ActionType = "STOP"
 	ActionSpeak        ActionType = "SPEAK_VOICE"
 	ActionWebHook      ActionType = "WEBHOOK"
+	ActionRChatWebhook ActionType = "RCHAT_WEBHOOK"
+	ActionMagiDecision ActionType = "MAGI_DECIDE"
 )
 
 type ActionConfig struct {
 	Type         ActionType `json:"type"`
+	Enabled      *bool      `json:"enabled,omitempty"`
 	RandomChance float64    `json:"random_chance,omitempty"`
 	SoundFile    string     `json:"sound_file,omitempty"`
-	Volume       float64    `json:"volume,omitempty"`
+	Volume       float64    `json:"volume,omitempty"` // 0..1 clip volume; other audio is ducked during playback
 	Text         string     `json:"text,omitempty"`
+	Scenario     string     `json:"scenario,omitempty"` // MAGI_DECIDE prompt; empty builds one from app state
 	StartAt      string     `json:"start_at,omitempty"`
 	EndAt        string     `json:"end_at,omitempty"`
 
-	URL     string            `json:"url,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-	Body    map[string]string `json:"body,omitempty"`
+	// Speech overrides. Zero means "inherit from the profile's speech block".
+	Rate  float32 `json:"rate,omitempty"`
+	Voice string  `json:"voice,omitempty"`
+
+	// Webhook options. Zero values use safe defaults.
+	URL          string            `json:"url,omitempty"`
+	Headers      map[string]string `json:"headers,omitempty"`
+	Body         map[string]string `json:"body,omitempty"`
+	Timeout      Duration          `json:"timeout,omitempty"`
+	Retries      int               `json:"retries,omitempty"`
+	RetryBackoff Duration          `json:"retry_backoff,omitempty"`
+}
+
+// IsEnabled reports whether the action should run. Missing enabled means true.
+func (a ActionConfig) IsEnabled() bool {
+	return a.Enabled == nil || *a.Enabled
+}
+
+// SpeechConfig holds profile-wide speech defaults. Actions may override them.
+type SpeechConfig struct {
+	Engine string  `json:"engine,omitempty"` // goboeing (default) or say (macOS)
+	Voice  string  `json:"voice,omitempty"`  // used by /usr/bin/say
+	Rate   float32 `json:"rate,omitempty"`   // 1.0 = normal
+	Volume float64 `json:"volume,omitempty"` // 0..1 clip volume; other audio is ducked during playback
+}
+
+// PassiveActivityConfig separates background work (test runners, agents,
+// hooks) from human input. Passive pings still name the subject, but they do
+// not keep the human idle clock alive and count only usage_weight toward the
+// alert threshold.
+type PassiveActivityConfig struct {
+	Enabled         *bool    `json:"enabled,omitempty"`
+	SubjectPatterns []string `json:"subject_patterns,omitempty"`
+	UsageWeight     *float64 `json:"usage_weight,omitempty"`
+}
+
+// DefaultPassiveSubjectPatterns are substrings (case-insensitive) that name
+// background work rather than a person at the keyboard.
+func DefaultPassiveSubjectPatterns() []string {
+	return []string{"qa-runner", "perf-watch", "gps-router", "test-runner", "ci-runner"}
+}
+
+func (c *Config) PassiveActivityEnabled() bool {
+	if c == nil || c.PassiveActivity.Enabled == nil {
+		return true
+	}
+	return *c.PassiveActivity.Enabled
+}
+
+func (c *Config) PassiveSubjectPatterns() []string {
+	if c == nil || len(c.PassiveActivity.SubjectPatterns) == 0 {
+		return DefaultPassiveSubjectPatterns()
+	}
+	return c.PassiveActivity.SubjectPatterns
+}
+
+func (c *Config) PassiveUsageWeight() float64 {
+	if c == nil || c.PassiveActivity.UsageWeight == nil {
+		return 0
+	}
+	w := *c.PassiveActivity.UsageWeight
+	if w < 0 {
+		return 0
+	}
+	if w > 1 {
+		return 1
+	}
+	return w
+}
+
+// RepeatConfig controls what happens after an alert level has already fired.
+// Without it, the legacy threshold/tolerance behaviour is kept.
+type RepeatConfig struct {
+	Interval      Duration               `json:"interval,omitempty"`
+	BackoffFactor float64                `json:"backoff_factor,omitempty"`
+	MaxInterval   Duration               `json:"max_interval,omitempty"`
+	MaxRepeats    int                    `json:"max_repeats,omitempty"` // 0 = unlimited
+	Sequences     []ActionSequenceConfig `json:"sequences,omitempty"`   // rotated on each repeat
+}
+
+type ActionSequenceConfig struct {
+	Actions []ActionConfig `json:"actions"`
 }
 
 type AlertLevel struct {
@@ -40,6 +123,7 @@ type AlertLevel struct {
 	Tolerance float64        `json:"tolerance"`
 	Threshold Duration       `json:"threshold"`
 	Actions   []ActionConfig `json:"actions"`
+	Repeat    *RepeatConfig  `json:"repeat,omitempty"`
 }
 
 type HyperfocusState struct {
@@ -75,6 +159,9 @@ type Config struct {
 	AlertLevels            []AlertLevel      `json:"alert_levels"`
 	SessionTimeout         Duration          `json:"session_timeout"`
 
+	Speech          SpeechConfig          `json:"speech,omitempty"`
+	PassiveActivity PassiveActivityConfig `json:"passive_activity,omitempty"`
+
 	MCPServerEnabled bool `json:"mcp_server_enabled"` // true enables MCP server
 	MCPServerPort    int  `json:"mcp_server_port"`    // MCP server port
 
@@ -91,7 +178,13 @@ type PluginConfig struct {
 }
 
 func (d *Duration) UnmarshalJSON(b []byte) (err error) {
+	if len(b) == 0 {
+		return nil
+	}
 	if b[0] == '"' {
+		if len(b) < 2 {
+			return fmt.Errorf("invalid duration %q", string(b))
+		}
 		sd := string(b[1 : len(b)-1])
 		d.Duration, err = time.ParseDuration(sd)
 		return

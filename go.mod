@@ -19,6 +19,7 @@ require (
 require (
 	github.com/brutalzinn/goboeing v0.0.0
 	github.com/brutalzinn/goyoutube v0.0.0
+	magi v0.0.0
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dblohm7/wingoes v0.0.0-20240820181039-f2b84150679e // indirect
 	github.com/ebitengine/purego v0.8.3 // indirect
@@ -53,3 +54,5 @@ require (
 replace github.com/brutalzinn/goboeing => ./goboeing
 
 replace github.com/brutalzinn/goyoutube => ./goyoutube
+
+replace magi => ./magi

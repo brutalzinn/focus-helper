@@ -29,18 +29,18 @@ func TestHasActivity(t *testing.T) {
 
 func TestDetectSubject(t *testing.T) {
 
-	originalRobot := robot
-	defer func() { robot = originalRobot }()
+	originalTitleFunc := titleFunc
+	defer func() { titleFunc = originalTitleFunc }()
 
 	associations := map[string]string{
 		"chrome": "Browsing",
 		"word":   "Writing",
 	}
-	robot = &FakeRobot{Title: "Google Chrome - FocusHelper"}
+	titleFunc = func() string { return "Google Chrome - FocusHelper" }
 	subject := DetectSubject(associations)
 	assert.Equal(t, "Browsing", subject)
 
-	robot = &FakeRobot{Title: "Some Unknown App"}
+	titleFunc = func() string { return "Some Unknown App" }
 	subject = DetectSubject(associations)
 	assert.Equal(t, "General Use", subject)
 }

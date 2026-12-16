@@ -10,12 +10,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
 const (
 	SERVER_PORT              = "8088"
 	TEMP_AUDIO_DIR           = "temp_audio"
+	TTS_CACHE_DIR            = "tts_cache"
 	ASSETS_DIR               = "assets"
 	PROFILES_FILE_NAME       = "profiles.json"
 	DEBUG_PROFILES_FILE_NAME = "profiles.debug.json"
@@ -27,7 +29,7 @@ var envVarRegex = regexp.MustCompile(`\$\{([^:}]+)(?::([^}]*))?\}`)
 var envVarInQuotesRegex = regexp.MustCompile(`"\$\{([^:}]+)(?::([^}]*))?\}"`)
 
 func isNumeric(s string) bool {
-	_, err := strconv.Atoi(s)
+	_, err := strconv.ParseFloat(s, 64)
 	return err == nil
 }
 
@@ -63,17 +65,25 @@ func processEnvVars(content string) string {
 		return `"` + value + `"` // Return with quotes for string values
 	})
 
-	// Then handle remaining environment variables (not inside quotes)
-	result = envVarRegex.ReplaceAllStringFunc(result, func(match string) string {
-		matches := envVarRegex.FindStringSubmatch(match)
-		if len(matches) < 2 {
-			return match
-		}
+	// Then handle remaining environment variables (not a whole quoted value).
+	result = replaceUnquotedEnvVars(result)
+	return result
+}
 
-		envVar := matches[1]
+func replaceUnquotedEnvVars(content string) string {
+	matches := envVarRegex.FindAllStringSubmatchIndex(content, -1)
+	if len(matches) == 0 {
+		return content
+	}
+
+	var out strings.Builder
+	prev := 0
+	for _, match := range matches {
+		out.WriteString(content[prev:match[0]])
+		envVar := content[match[2]:match[3]]
 		defaultValue := ""
-		if len(matches) > 2 {
-			defaultValue = matches[2]
+		if match[4] >= 0 {
+			defaultValue = content[match[4]:match[5]]
 		}
 
 		value := os.Getenv(envVar)
@@ -81,16 +91,29 @@ func processEnvVars(content string) string {
 			value = defaultValue
 		}
 
-		if value == "true" || value == "false" {
-			return value
+		// Inside a JSON string an empty value is simply empty. A standalone
+		// empty value still needs quotes to keep the document valid.
+		if value == "" && !insideJSONString(content, match[0]) {
+			value = `""`
 		}
-		if value == "" {
-			return `""`
-		}
-		return value
-	})
+		out.WriteString(value)
+		prev = match[1]
+	}
+	out.WriteString(content[prev:])
+	return out.String()
+}
 
-	return result
+func insideJSONString(content string, pos int) bool {
+	inString := false
+	for i := 0; i < pos && i < len(content); i++ {
+		switch content[i] {
+		case '\\':
+			i++
+		case '"':
+			inString = !inString
+		}
+	}
+	return inString
 }
 
 func LoadProfiles(filename string) ([]models.Config, error) {
@@ -141,33 +164,44 @@ func DefaultProfile() models.Config {
 		DatabaseFile:      "./focus_helper.db",
 		LogFile:           "./focus_helper.log",
 		SessionTimeout:    models.Duration{Duration: 1 * time.Hour},
-		MCPServerEnabled:  true,
-		MCPServerPort:     8089,
+		Speech: models.SpeechConfig{
+			Engine: "goboeing",
+			Rate:   0.9,
+			Volume: 0.7,
+		},
+		PassiveActivity: models.PassiveActivityConfig{
+			SubjectPatterns: models.DefaultPassiveSubjectPatterns(),
+			UsageWeight:     float64Ptr(0),
+		},
+		MCPServerEnabled: true,
+		MCPServerPort:    8089,
 		AlertLevels: []models.AlertLevel{
 			{
 				Enabled:   true,
 				Level:     "advisory",
 				Threshold: models.Duration{Duration: 45 * time.Minute},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSpeak, Text: "Advisory. Body check. Focus time %activity_duration%. Drink some water. Do you need the bathroom?"},
+					{Type: models.ActionSpeak, Text: "Advisory. Focus time %activity_duration%. Slow down. Drink some water. Look away from the screen. You can take a break at any time."},
+					{Type: models.ActionMagiDecision},
 				},
 			},
 			{
 				Enabled:   true,
 				Level:     "caution",
-				Threshold: models.Duration{Duration: 90 * time.Minute},
+				Threshold: models.Duration{Duration: 75 * time.Minute},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionWebHook, URL: "http://localhost:5678/webhook-test/4b89be2a-29bf-4fd8-b716-11171b8c60f0"},
-					{Type: models.ActionSpeak, Text: "Caution. Focus time %activity_duration%. Have you eaten? Break in thirty minutes. Find a good place to stop."},
+					{Type: models.ActionSpeak, Text: "Caution. Focus time %activity_duration%. Choose a stopping point. Check your body: food, water, bathroom. You do not need to finish everything now."},
+					{Type: models.ActionMagiDecision},
 				},
 			},
 			{
 				Enabled:   true,
 				Level:     "warning",
 				Tolerance: 7,
-				Threshold: models.Duration{Duration: 105 * time.Minute},
+				Threshold: models.Duration{Duration: 95 * time.Minute},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSpeak, Text: "Warning. Break in fifteen minutes. Save your work. Write down your next step so you can come back to it."},
+					{Type: models.ActionSpeak, Text: "Warning. Focus time %activity_duration%. Stop at the next safe point. Save your work. Write one next step. Your body needs a break."},
+					{Type: models.ActionMagiDecision},
 				},
 			},
 			{
@@ -176,14 +210,30 @@ func DefaultProfile() models.Config {
 				Tolerance: 12,
 				Threshold: models.Duration{Duration: 2 * time.Hour},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSpeak, Text: "Break time now. Your next step is written down, so it is safe to stop."},
-					{Type: models.ActionSpeak, Text: "Stand up. Drink water. Eat something. Rest your eyes."},
-					{Type: models.ActionSound, Volume: 1.0, SoundFile: "stall.mp3"},
+					{Type: models.ActionSpeak, Text: "Break time now. Focus time %activity_duration%. Stand up. Drink water. Step away from the screen. It is safe to stop.", Rate: 0.85, Volume: 0.7},
+					{Type: models.ActionMagiDecision},
+				},
+				Repeat: &models.RepeatConfig{
+					Interval:      models.Duration{Duration: 5 * time.Minute},
+					BackoffFactor: 1.5,
+					MaxInterval:   models.Duration{Duration: 15 * time.Minute},
+					MaxRepeats:    0,
+					Sequences: []models.ActionSequenceConfig{
+						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Body check. Unclench your jaw. Drop your shoulders. Look away from the screen for twenty seconds. Take one slow breath.", Rate: 0.85, Volume: 0.7}, {Type: models.ActionMagiDecision}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Water check. Take three slow sips. Do you need the bathroom?", Rate: 0.85, Volume: 0.7}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Stand up. Put both feet on the floor. Stretch your arms overhead once. Lower the lights or reduce noise if that helps.", Rate: 0.85, Volume: 0.7}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Save your work. Write the next tiny step on one line. Then step away for five minutes.", Rate: 0.85, Volume: 0.7}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionRChatWebhook, Enabled: boolPtr(false), URL: "", Headers: map[string]string{"Authorization": "Bearer "}, Timeout: models.Duration{Duration: 3 * time.Second}, Retries: 1, RetryBackoff: models.Duration{Duration: time.Second}, Body: map[string]string{"tenant": "personal", "message": "Escalation: %username% is still in hyperfocus after %activity_duration% on %subject%."}}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "You have been focused for a long time. It is okay to stop now. Ask for help if you need it.", Rate: 0.8, Volume: 0.65}}},
+					},
 				},
 			},
 		},
 	}
 }
+
+func boolPtr(value bool) *bool          { return &value }
+func float64Ptr(value float64) *float64 { return &value }
 
 // GetUserConfigPath is ~/.config/focushelper, or FOCUSHELPER_CONFIG_PATH if set.
 func GetUserConfigPath() string {

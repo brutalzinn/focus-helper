@@ -26,6 +26,7 @@ var (
 	currentAppState  *state.AppState
 	actionCancelFn   context.CancelFunc
 	sequenceCancelFn context.CancelFunc
+	speakPhrase      = speech.SayOptions // test seam for split TTS playback
 )
 
 // Alert sequences wait their turn in a FIFO queue and run one at a time,
@@ -46,18 +47,31 @@ func Init(appState *state.AppState) {
 	currentAppState = appState
 }
 
+// Execute runs one action as a standalone sequence. It gates activity
+// listening around the action so alert audio is never counted as input.
 func Execute(action models.ActionConfig) error {
+	gate := actionProducesAudio(action)
+	if gate {
+		setListening(false)
+		defer setListening(true)
+		audio.BeginDucking()
+		defer audio.EndDucking()
+	}
+	return executeAction(action)
+}
+
+func executeAction(action models.ActionConfig) error {
 	execMu.Lock()
 	defer execMu.Unlock()
-	currentAppState.EventChannel <- state.AppEvent{Type: "STOP_LISTENING"}
 	ctx, cancel := context.WithCancel(context.Background())
 	mu.Lock()
 	actionCancelFn = cancel
 	mu.Unlock()
 	defer func() {
 		cancel()
-		fmt.Println("[Executor] Sending START_LISTENING event.")
-		currentAppState.EventChannel <- state.AppEvent{Type: "START_LISTENING"}
+		mu.Lock()
+		actionCancelFn = nil
+		mu.Unlock()
 	}()
 	log.Printf("EXECUTING ACTION: Type=%s", action.Type)
 	switch action.Type {
@@ -69,8 +83,10 @@ func Execute(action models.ActionConfig) error {
 		return executeSpeakAction(ctx, action)
 	case models.ActionYoutubeAudio:
 		return executeYouTubeAudio(ctx, action)
-	case models.ActionWebHook:
+	case models.ActionWebHook, models.ActionRChatWebhook:
 		return executeWebHook(ctx, action)
+	case models.ActionMagiDecision:
+		return executeMagiDecision(ctx, action)
 	default:
 		return fmt.Errorf("wrong action: %s", action.Type)
 	}
@@ -79,10 +95,11 @@ func Execute(action models.ActionConfig) error {
 func executeSound(ctx context.Context, action models.ActionConfig) error {
 	done := make(chan error)
 	go func() {
-		if action.Volume == 0 {
-			action.Volume = 1.0
+		volume := action.Volume
+		if volume == 0 {
+			volume = 1.0
 		}
-		done <- audio.PlaySound(config.GetAssetPath(action.SoundFile), action.Volume)
+		done <- audio.PlaySound(config.GetAssetPath(action.SoundFile), volume)
 	}()
 	select {
 	case <-ctx.Done():
@@ -95,18 +112,58 @@ func executeSound(ctx context.Context, action models.ActionConfig) error {
 }
 
 func executeSpeakAction(ctx context.Context, action models.ActionConfig) error {
-	done := make(chan error, 1)
-	go func() {
-		done <- speech.Say(currentAppState.VarProcessor.Process(action.Text, ""))
-	}()
-	select {
-	case <-ctx.Done():
-		log.Println("Sound action cancelled.")
-		audio.StopCurrentSound()
-		return fmt.Errorf("action cancelled")
-	case err := <-done:
-		return err
+	text := action.Text
+	if currentAppState != nil && currentAppState.VarProcessor != nil {
+		text = currentAppState.VarProcessor.Process(text, "")
 	}
+	opts := speechOptions(action)
+	var firstErr error
+	for _, phrase := range speech.SplitText(text) {
+		if ctx.Err() != nil {
+			log.Println("Speech action cancelled.")
+			audio.StopCurrentSound()
+			return fmt.Errorf("action cancelled")
+		}
+		done := make(chan error, 1)
+		go func(phrase string) {
+			done <- speakPhrase(phrase, opts)
+		}(phrase)
+		select {
+		case <-ctx.Done():
+			log.Println("Speech action cancelled.")
+			audio.StopCurrentSound()
+			return fmt.Errorf("action cancelled")
+		case err := <-done:
+			if err != nil {
+				log.Printf("Speech phrase failed, continuing: %v", err)
+				if firstErr == nil {
+					firstErr = err
+				}
+			}
+		}
+	}
+	return firstErr
+}
+
+func speechOptions(action models.ActionConfig) speech.Options {
+	opts := speech.Options{}
+	if currentAppState != nil && currentAppState.AppConfig != nil {
+		cfg := currentAppState.AppConfig.Speech
+		opts.Engine = cfg.Engine
+		opts.Voice = cfg.Voice
+		opts.Rate = cfg.Rate
+		opts.Volume = cfg.Volume
+	}
+	if action.Voice != "" {
+		opts.Voice = action.Voice
+	}
+	if action.Rate > 0 {
+		opts.Rate = action.Rate
+	}
+	if action.Volume > 0 {
+		opts.Volume = action.Volume
+	}
+	return opts
 }
 
 // executeYouTubeAudio gets the clip from the goyoutube plugin and plays it.
@@ -124,11 +181,11 @@ func executeYouTubeAudio(ctx context.Context, action models.ActionConfig) error 
 			done <- err
 			return
 		}
-		vol := action.Volume
-		if vol == 0 {
-			vol = 1.0
+		volume := action.Volume
+		if volume == 0 {
+			volume = 1.0
 		}
-		done <- audio.PlaySound(path, vol)
+		done <- audio.PlaySound(path, volume)
 	}()
 	select {
 	case <-ctx.Done():
@@ -140,15 +197,128 @@ func executeYouTubeAudio(ctx context.Context, action models.ActionConfig) error 
 }
 
 func executeWebHook(ctx context.Context, action models.ActionConfig) error {
-	body := map[string]any{
-		"title": "Hyperfocus Level",
-		"level": currentAppState.Hyperfocus.Level,
+	if !action.IsEnabled() {
+		log.Printf("Webhook action disabled, skipping.")
+		return nil
 	}
-	json, err := json.Marshal(body)
+	if strings.TrimSpace(action.URL) == "" {
+		log.Printf("Webhook URL not set, skipping.")
+		return nil
+	}
+
+	payload, err := webhookPayload(action)
 	if err != nil {
-		return fmt.Errorf("failed to marshal body: %w", err)
+		return err
 	}
-	return integrations.TriggerWebhook(action.URL, json)
+
+	headers := make(map[string]string, len(action.Headers))
+	for key, value := range action.Headers {
+		headers[key] = processText(value)
+	}
+
+	timeout := action.Timeout.Duration
+	if timeout <= 0 {
+		timeout = integrations.DefaultWebhookTimeout
+	}
+	backoff := action.RetryBackoff.Duration
+	if backoff <= 0 {
+		backoff = integrations.DefaultRetryBackoff
+	}
+
+	err = integrations.Send(ctx, integrations.WebhookRequest{
+		URL:          processText(action.URL),
+		Headers:      headers,
+		Payload:      payload,
+		Timeout:      timeout,
+		Retries:      action.Retries,
+		RetryBackoff: backoff,
+	})
+	if err != nil {
+		log.Printf("Webhook action failed: %v", err)
+	}
+	return err
+}
+
+func webhookPayload(action models.ActionConfig) ([]byte, error) {
+	now := time.Now()
+	level := ""
+	if currentAppState != nil && currentAppState.Hyperfocus != nil {
+		level = currentAppState.Hyperfocus.Level
+	}
+
+	profile := ""
+	subject := ""
+	username := ""
+	duration := time.Duration(0)
+	if currentAppState != nil {
+		if currentAppState.AppConfig != nil {
+			profile = currentAppState.AppConfig.ProfileName
+			username = currentAppState.AppConfig.Username
+		}
+		subject = currentAppState.Subject()
+		duration = currentAppState.UsageDurationAt(now)
+	}
+	if subject == "" {
+		subject = "General Use"
+	}
+
+	body := map[string]any{
+		"source":           "focus-helper",
+		"event":            "hyperfocus",
+		"level":            level,
+		"duration":         duration.Round(time.Second).String(),
+		"duration_seconds": int64(duration.Seconds()),
+		"subject":          subject,
+		"profile":          profile,
+		"username":         username,
+		"timestamp":        now.Format(time.RFC3339),
+	}
+	for key, value := range action.Body {
+		body[key] = processText(value)
+	}
+
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal webhook body: %w", err)
+	}
+	return payload, nil
+}
+
+func processText(text string) string {
+	if currentAppState != nil && currentAppState.VarProcessor != nil {
+		return currentAppState.VarProcessor.Process(text, "")
+	}
+	return text
+}
+
+func actionProducesAudio(action models.ActionConfig) bool {
+	switch action.Type {
+	case models.ActionSound, models.ActionSpeak, models.ActionYoutubeAudio, models.ActionMagiDecision:
+		return true
+	default:
+		return false
+	}
+}
+
+func sequenceProducesAudio(actions []models.ActionConfig) bool {
+	for _, action := range actions {
+		if action.IsEnabled() && actionProducesAudio(action) {
+			return true
+		}
+	}
+	return false
+}
+
+func setListening(listening bool) {
+	if currentAppState == nil {
+		return
+	}
+	event := "STOP_LISTENING"
+	if listening {
+		event = "START_LISTENING"
+	}
+	log.Printf("[Executor] Sending %s event.", event)
+	currentAppState.SetListening(listening)
 }
 
 func StopCurrentActions() error {
@@ -215,6 +385,18 @@ func runSequence(actions []models.ActionConfig) {
 		mu.Unlock()
 		log.Println("--- Action Sequence Finished ---")
 	}()
+
+	// Gate listening and duck other audio for the whole action array, not
+	// between actions, so every clip shares one ducking session and volume is
+	// restored only after the whole array finishes.
+	gate := sequenceProducesAudio(actions)
+	if gate {
+		setListening(false)
+		defer setListening(true)
+		audio.BeginDucking()
+		defer audio.EndDucking()
+	}
+
 	log.Println("--- Starting Action Sequence ---")
 	for i, action := range actions {
 		select {
@@ -223,8 +405,12 @@ func runSequence(actions []models.ActionConfig) {
 			return
 		default:
 		}
+		if !action.IsEnabled() {
+			log.Printf("Action %d/%d disabled, skipping", i+1, len(actions))
+			continue
+		}
 		log.Printf("Executing action %d/%d of sequence...", i+1, len(actions))
-		if err := Execute(action); err != nil {
+		if err := executeAction(action); err != nil {
 			// keep going: one failed action (webhook down, missing sound) must not silence the alert
 			log.Printf("Action %d/%d failed, continuing: %v", i+1, len(actions), err)
 		}

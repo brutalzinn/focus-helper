@@ -1,0 +1,43 @@
+# Focus Helper's Magi integration config.
+# Three local brains deliberate over focus-helper scenarios; Magi may call the
+# focus-helper MCP tools exposed here (trigger_alert) via focushelper-mcp.
+runtime:
+  ollama_url: http://localhost:11434
+  num_ctx: 2048
+  keep_alive: "5m"
+  request_timeout: "120s"
+
+consensus:
+  max_rounds: 3
+
+brains:
+  melchior:
+    model: "melchior"
+    grpc_addr: "127.0.0.1:50112"
+  balthasar:
+    model: "balthasar"
+    grpc_addr: "127.0.0.1:50113"
+  casper:
+    model: "casper"
+    grpc_addr: "127.0.0.1:50114"
+
+gateway:
+  http_addr: ":8111"
+  grpc_addr: ":50111"
+
+tools:
+  expose:
+    - trigger_alert
+    - trigger_actions
+    - log_decision
+  allowlist:
+    - name: "trigger_alert"
+      mode: "auto"
+    - name: "trigger_actions"
+      mode: "auto"
+    - name: "log_decision"
+      mode: "auto"
+  mcp_servers:
+    - name: "focus-helper"
+      command: "focushelper-mcp"
+      args: []

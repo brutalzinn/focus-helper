@@ -1,26 +1,82 @@
 package activity
 
 import (
+	"strings"
 	"sync"
 	"time"
+)
+
+type ActivityKind int
+
+const (
+	ActivityNone ActivityKind = iota
+	ActivityHuman
+	ActivityPassive
 )
 
 // Pings are activity reported from outside, e.g. by Claude Code hooks, for work
 // the mouse/window watcher cannot see (terminals, WSL).
 var (
-	pingMu      sync.Mutex
-	lastPing    time.Time
-	lastSubject string
-	pending     bool
+	pingMu          sync.Mutex
+	lastPing        time.Time
+	lastSubject     string
+	lastPingPassive bool
+	pendingHuman    bool
+	pendingPassive  bool
+	passivePatterns []string
+	passiveEnabled  = true
 )
+
+// ConfigurePassive sets which subjects are background work rather than a human
+// at the keyboard. Matching is case-insensitive substring matching.
+func ConfigurePassive(enabled bool, patterns []string) {
+	pingMu.Lock()
+	defer pingMu.Unlock()
+	passiveEnabled = enabled
+	passivePatterns = append([]string(nil), patterns...)
+}
+
+// IsPassiveSubject reports whether subject names background work.
+func IsPassiveSubject(subject string) bool {
+	pingMu.Lock()
+	defer pingMu.Unlock()
+	return isPassiveSubjectLocked(subject)
+}
+
+func isPassiveSubjectLocked(subject string) bool {
+	if !passiveEnabled || subject == "" {
+		return false
+	}
+	lower := strings.ToLower(subject)
+	for _, pattern := range passivePatterns {
+		pattern = strings.ToLower(strings.TrimSpace(pattern))
+		if pattern != "" && strings.Contains(lower, pattern) {
+			return true
+		}
+	}
+	return false
+}
 
 // Ping records activity now; subject names what is being worked on.
 func Ping(subject string) {
 	pingMu.Lock()
+	passive := isPassiveSubjectLocked(subject)
+	pingMu.Unlock()
+	PingWithKind(subject, passive)
+}
+
+// PingWithKind records an explicit human or passive event.
+func PingWithKind(subject string, passive bool) {
+	pingMu.Lock()
 	defer pingMu.Unlock()
 	lastPing = time.Now()
 	lastSubject = subject
-	pending = true
+	lastPingPassive = passive
+	if passive {
+		pendingPassive = true
+	} else {
+		pendingHuman = true
+	}
 }
 
 // LastPing is when the last ping arrived.
@@ -30,13 +86,27 @@ func LastPing() time.Time {
 	return lastPing
 }
 
-// takePing reports whether a ping arrived since the last call.
-func takePing() bool {
+// takePingKind consumes the pending pings. One human ping is enough to make
+// the interval human.
+func takePingKind() ActivityKind {
 	pingMu.Lock()
 	defer pingMu.Unlock()
-	p := pending
-	pending = false
-	return p
+	switch {
+	case pendingHuman:
+		pendingHuman = false
+		pendingPassive = false
+		return ActivityHuman
+	case pendingPassive:
+		pendingPassive = false
+		return ActivityPassive
+	default:
+		return ActivityNone
+	}
+}
+
+// takePing reports whether any ping arrived since the last call.
+func takePing() bool {
+	return takePingKind() != ActivityNone
 }
 
 // pingSubject is the last ping's subject if it is younger than maxAge, else "".
@@ -47,4 +117,11 @@ func pingSubject(maxAge time.Duration) string {
 		return ""
 	}
 	return lastSubject
+}
+
+// lastPingWasPassive reports the kind of the most recent ping.
+func lastPingWasPassive() bool {
+	pingMu.Lock()
+	defer pingMu.Unlock()
+	return lastPingPassive
 }

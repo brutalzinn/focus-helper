@@ -36,7 +36,7 @@
           "additionalProperties": { "type": "string" },
           "examples": [{ "Visual Studio Code": "Programming", "Firefox": "Browsing/Research" }]
         },
-        "hyperfocus_min_duration": { "$ref": "#/$defs/duration" },
+        "hyperfocus_min_duration": { "$ref": "#/$defs/duration", "description": "Continuous focus after which the user is warned that hyperfocus has started (cabin tone, spoken alert with current time, windshear callout)" },
         "idle_timeout": { "$ref": "#/$defs/duration", "description": "No input for this long = aircraft on the ground (session ends)" },
         "activity_check_rate": { "$ref": "#/$defs/duration", "description": "How often the active window is sampled" },
         "session_timeout": { "$ref": "#/$defs/duration" },
@@ -44,6 +44,32 @@
         "log_file": { "type": "string" },
         "mcp_server_enabled": { "$ref": "#/$defs/bool" },
         "mcp_server_port": { "$ref": "#/$defs/int" },
+        "speech": {
+          "type": "object",
+          "description": "Profile-wide speech defaults. Actions can override rate, voice and volume.",
+          "additionalProperties": false,
+          "properties": {
+            "engine": { "type": "string", "enum": ["goboeing", "say"], "default": "goboeing", "description": "say uses /usr/bin/say on macOS (no Apple Events)" },
+            "voice": { "type": "string", "description": "Voice name for the say engine" },
+            "rate": { "$ref": "#/$defs/number", "description": "1.0 = normal; lower is calmer" },
+            "volume": { "$ref": "#/$defs/number", "description": "Clip volume 0..1; other audio is ducked automatically during playback" }
+          }
+        },
+        "passive_activity": {
+          "type": "object",
+          "description": "Background work (test runners, agents, hooks) is separated from human input. Passive pings name the subject but do not keep the human idle clock alive.",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "$ref": "#/$defs/bool" },
+            "subject_patterns": {
+              "type": "array",
+              "description": "Case-insensitive substrings of ping subjects that mean background work",
+              "items": { "type": "string" },
+              "examples": [["qa-runner", "perf-watch", "gps-router"]]
+            },
+            "usage_weight": { "$ref": "#/$defs/number", "description": "How much passive time counts toward alert thresholds: 0 = none, 1 = same as human" }
+          }
+        },
         "plugins": {
           "type": "array",
           "description": "Plugin processes focus-helper starts, restarts if they exit, and stops on shutdown. Relative paths are relative to the focushelper binary's folder.",
@@ -75,8 +101,29 @@
         "enabled": { "$ref": "#/$defs/bool" },
         "level": { "type": "string", "description": "Boeing crew alert level, least to most severe: advisory (amber, awareness), caution (amber, timely awareness), warning (red, immediate action), time_critical (red + voice, e.g. PULL UP)", "examples": ["advisory", "caution", "warning", "time_critical"] },
         "threshold": { "$ref": "#/$defs/duration", "description": "Continuous activity before this level fires" },
-        "tolerance": { "$ref": "#/$defs/number", "description": "Repeat interval = threshold / tolerance (0 = fire once)" },
-        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } }
+        "tolerance": { "$ref": "#/$defs/number", "description": "Legacy repeat interval = threshold / tolerance (0 = fire once). repeat overrides it." },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } },
+        "repeat": {
+          "type": "object",
+          "description": "Behaviour after this level has already fired. Keeps guiding the user by rotating sequences; time_critical backs off from 5m to a 15m cap until the user steps away.",
+          "additionalProperties": false,
+          "properties": {
+            "interval": { "$ref": "#/$defs/duration", "description": "Wait before the first repeat" },
+            "backoff_factor": { "$ref": "#/$defs/number", "description": "Multiply the interval after each repeat (1.0 = steady, 1.5 = 5m, 7m30s, 11m15s...)" },
+            "max_interval": { "$ref": "#/$defs/duration", "description": "Upper bound for the repeat interval" },
+            "max_repeats": { "$ref": "#/$defs/int", "description": "Number of repeats after the first alert; 0 = unlimited (keep guiding until the user steps away)" },
+            "sequences": {
+              "type": "array",
+              "description": "Rotated on each repeat. Leave empty to reuse actions.",
+              "items": {
+                "type": "object",
+                "required": ["actions"],
+                "additionalProperties": false,
+                "properties": { "actions": { "type": "array", "items": { "$ref": "#/$defs/action" } } }
+              }
+            }
+          }
+        }
       }
     },
 
@@ -84,21 +131,28 @@
       "type": "object",
       "required": ["type"],
       "properties": {
-        "type": { "enum": ["SPEAK_VOICE", "SOUND", "YOUTUBE_AUDIO", "WEBHOOK", "STOP"] },
+        "type": { "enum": ["SPEAK_VOICE", "SOUND", "YOUTUBE_AUDIO", "WEBHOOK", "RCHAT_WEBHOOK", "MAGI_DECIDE", "STOP"] },
+        "enabled": { "$ref": "#/$defs/bool", "description": "Missing means true. Useful for gating a webhook with an env flag." },
         "random_chance": { "type": "number", "minimum": 0, "maximum": 1 },
-        "text": { "type": "string", "description": "English text spoken by goboeing. Variables: %username% %time% %date% %level% %activity_duration%" },
-        "sound_file": { "type": "string", "description": "File in ~/.config/focushelper/assets" },
-        "volume": { "type": "number", "minimum": 0 },
+        "text": { "type": "string", "description": "English text spoken by goboeing. Variables: %username% %time% %date% %level% %activity_duration% %profile% %subject%" },
+        "scenario": { "type": "string", "description": "MAGI_DECIDE: natural-language decision context sent to Magi; empty builds one from the current focus state" },
+        "sound_file": { "type": "string", "description": "Boeing sound in ~/.config/focushelper/assets, e.g. boeing/minimums.mp3" },
+        "volume": { "type": "number", "minimum": 0, "description": "Clip volume; other audio is ducked automatically during playback" },
+        "rate": { "type": "number", "minimum": 0, "description": "Speech speed override, 1.0 = normal" },
+        "voice": { "type": "string", "description": "Voice override for the say engine" },
         "url": { "type": "string" },
         "start_at": { "type": "string" },
         "end_at": { "type": "string" },
         "headers": { "type": "object", "additionalProperties": { "type": "string" } },
-        "body": { "type": "object", "additionalProperties": { "type": "string" } }
+        "body": { "type": "object", "additionalProperties": { "type": "string" } },
+        "timeout": { "$ref": "#/$defs/duration", "description": "Webhook timeout (default 3s)" },
+        "retries": { "$ref": "#/$defs/int", "description": "Extra attempts after the first (default 0, max 4)" },
+        "retry_backoff": { "$ref": "#/$defs/duration", "description": "Delay between webhook attempts (default 500ms)" }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "SPEAK_VOICE" } } }, "then": { "required": ["text"] } },
         { "if": { "properties": { "type": { "const": "SOUND" } } }, "then": { "required": ["sound_file"] } },
-        { "if": { "properties": { "type": { "enum": ["YOUTUBE_AUDIO", "WEBHOOK"] } } }, "then": { "required": ["url"] } }
+        { "if": { "properties": { "type": { "const": "YOUTUBE_AUDIO" } } }, "then": { "required": ["url"] } }
       ]
     }
   }

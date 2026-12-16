@@ -33,7 +33,8 @@ var (
 var tools = []tool{
 	{"get_session_info", "Current focus session: subject, duration, hyperfocus level, idle time.", schema(nil)},
 	{"get_alert_levels", "Configured alert levels with their index, threshold and tolerance.", schema(nil)},
-	{"trigger_alert", "Play an alert level now (0 = advisory … 3 = time_critical).", schema(map[string]any{"level_index": num}, "level_index")},
+	{"trigger_alert", "Set and play the next alert level in focus-helper (0 = advisory … 3 = time_critical).", schema(map[string]any{"level_index": num}, "level_index")},
+	{"trigger_actions", "Run custom user interactions from an actions array using the profile action schema (SPEAK_VOICE, SOUND, MAGI_DECIDE, webhook, ...).", schema(map[string]any{"actions": actionArraySchema()}, "actions")},
 	{"trigger_hyperfocus", "Enter hyperfocus at the named alert level.", schema(map[string]any{"level": str}, "level")},
 	{"get_hyperfocus_status", "Whether hyperfocus is active, its level and duration.", schema(nil)},
 	{"get_app_status", "focus-helper uptime, activity, session counts and configuration.", schema(nil)},
@@ -42,7 +43,37 @@ var tools = []tool{
 	{"update_session_subject", "Rename what the current session is about.", schema(map[string]any{"subject": str}, "subject")},
 	{"get_session_history", "Past focus sessions, newest first.", schema(map[string]any{"limit": num, "offset": num})},
 	{"get_statistics", "Focus totals and averages.", schema(nil)},
-	{"ping", "Report activity now; subject names what is being worked on.", schema(map[string]any{"subject": str})},
+	{"ping", "Report activity now; subject names what is being worked on; passive=true marks automatic/background work.", schema(map[string]any{"subject": str, "passive": map[string]any{"type": "boolean"}})},
+}
+
+func actionArraySchema() map[string]any {
+	return map[string]any{
+		"type":     "array",
+		"minItems": 1,
+		"items": map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"type":          map[string]any{"type": "string", "enum": []string{"SPEAK_VOICE", "SOUND", "YOUTUBE_AUDIO", "WEBHOOK", "RCHAT_WEBHOOK", "MAGI_DECIDE", "STOP"}},
+				"enabled":       map[string]any{"type": "boolean"},
+				"random_chance": num,
+				"text":          str,
+				"scenario":      str,
+				"sound_file":    str,
+				"volume":        num,
+				"rate":          num,
+				"voice":         str,
+				"start_at":      str,
+				"end_at":        str,
+				"url":           str,
+				"headers":       map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+				"body":          map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+				"timeout":       str,
+				"retries":       num,
+				"retry_backoff": str,
+			},
+			"required": []string{"type"},
+		},
+	}
 }
 
 // isNotification is a JSON-RPC message that expects no reply.

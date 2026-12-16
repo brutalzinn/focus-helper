@@ -53,7 +53,8 @@ func Init(filepath string) (*sql.DB, error) {
 		id TEXT PRIMARY KEY,
 		session_id TEXT NOT NULL,
 		FOREIGN KEY (session_id) REFERENCES sessions (id)
-	);`
+	);
+`
 
 	if _, err := db.Exec(createStatements); err != nil {
 		db.Close()

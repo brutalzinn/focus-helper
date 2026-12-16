@@ -4,3 +4,6 @@
 [submodule "goyoutube"]
 	path = goyoutube
 	url = https://github.com/brutalzinn/goyoutube.git
+[submodule "magi"]
+	path = magi
+	url = git@github.com:brutalzinn/magi.git

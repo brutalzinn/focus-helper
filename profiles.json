@@ -24,6 +24,23 @@
         "activity_check_rate": "${FOCUSHELPER_ACTIVITY_CHECK_RATE:30s}",
         "database_file": "${FOCUSHELPER_DATABASE_FILE:./focus_helper.db}",
         "log_file": "${FOCUSHELPER_LOG_FILE:./focus_helper.log}",
+        "speech": {
+            "engine": "${FOCUSHELPER_SPEECH_ENGINE:goboeing}",
+            "voice": "${FOCUSHELPER_SPEECH_VOICE:}",
+            "rate": "${FOCUSHELPER_SPEECH_RATE:0.9}",
+            "volume": "${FOCUSHELPER_SPEECH_VOLUME:0.7}"
+        },
+        "passive_activity": {
+            "enabled": "${FOCUSHELPER_PASSIVE_ACTIVITY_ENABLED:true}",
+            "subject_patterns": [
+                "qa-runner",
+                "perf-watch",
+                "gps-router",
+                "test-runner",
+                "ci-runner"
+            ],
+            "usage_weight": "${FOCUSHELPER_PASSIVE_USAGE_WEIGHT:0.0}"
+        },
         "misc": {
             "WarnedThresholds": null
         },
@@ -36,7 +53,10 @@
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Advisory. Body check. Focus time %activity_duration%. Drink some water. Do you need the bathroom?"
+                        "text": "Advisory. Focus time %activity_duration%. Slow down. Drink some water. Look away from the screen. You can take a break at any time."
+                    },
+                    {
+                        "type": "MAGI_DECIDE"
                     }
                 ]
             },
@@ -44,15 +64,14 @@
                 "enabled": true,
                 "level": "caution",
                 "tolerance": 0,
-                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:1h30m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_CAUTION_THRESHOLD:1h15m0s}",
                 "actions": [
                     {
-                        "type": "WEBHOOK",
-                        "url": "http://localhost:5678/webhook-test/4b89be2a-29bf-4fd8-b716-11171b8c60f0"
+                        "type": "SPEAK_VOICE",
+                        "text": "Caution. Focus time %activity_duration%. Choose a stopping point. Check your body: food, water, bathroom. You do not need to finish everything now."
                     },
                     {
-                        "type": "SPEAK_VOICE",
-                        "text": "Caution. Focus time %activity_duration%. Have you eaten? Break in thirty minutes. Find a good place to stop."
+                        "type": "MAGI_DECIDE"
                     }
                 ]
             },
@@ -60,11 +79,14 @@
                 "enabled": true,
                 "level": "warning",
                 "tolerance": 7,
-                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:1h45m0s}",
+                "threshold": "${FOCUSHELPER_ALERT_WARNING_THRESHOLD:1h35m0s}",
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Warning. Break in fifteen minutes. Save your work. Write down your next step so you can come back to it."
+                        "text": "Warning. Focus time %activity_duration%. Stop at the next safe point. Save your work. Write one next step. Your body needs a break."
+                    },
+                    {
+                        "type": "MAGI_DECIDE"
                     }
                 ]
             },
@@ -76,18 +98,94 @@
                 "actions": [
                     {
                         "type": "SPEAK_VOICE",
-                        "text": "Break time now. Your next step is written down, so it is safe to stop."
+                        "text": "Break time now. Focus time %activity_duration%. Stand up. Drink water. Step away from the screen. It is safe to stop.",
+                        "rate": "${FOCUSHELPER_ALERT_TIME_CRITICAL_RATE:0.85}",
+                        "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_VOICE_VOLUME:0.7}"
                     },
                     {
-                        "type": "SPEAK_VOICE",
-                        "text": "Stand up. Drink water. Eat something. Rest your eyes."
-                    },
-                    {
-                        "type": "SOUND",
-                        "volume": 1.0,
-                        "sound_file": "stall.mp3"
+                        "type": "MAGI_DECIDE"
                     }
-                ]
+                ],
+                "repeat": {
+                    "interval": "${FOCUSHELPER_ALERT_TIME_CRITICAL_REPEAT_INTERVAL:5m0s}",
+                    "backoff_factor": "${FOCUSHELPER_ALERT_TIME_CRITICAL_BACKOFF:1.5}",
+                    "max_interval": "${FOCUSHELPER_ALERT_TIME_CRITICAL_MAX_INTERVAL:15m0s}",
+                    "max_repeats": "${FOCUSHELPER_ALERT_TIME_CRITICAL_MAX_REPEATS:0}",
+                    "sequences": [
+                        {
+                            "actions": [
+                                {
+                                    "type": "SPEAK_VOICE",
+                                    "text": "Body check. Unclench your jaw. Drop your shoulders. Look away from the screen for twenty seconds. Take one slow breath.",
+                                    "rate": "${FOCUSHELPER_ALERT_TIME_CRITICAL_RATE:0.85}",
+                                    "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_VOICE_VOLUME:0.7}"
+                                },
+                                {
+                                    "type": "MAGI_DECIDE"
+                                }
+                            ]
+                        },
+                        {
+                            "actions": [
+                                {
+                                    "type": "SPEAK_VOICE",
+                                    "text": "Water check. Take three slow sips. Do you need the bathroom?",
+                                    "rate": "${FOCUSHELPER_ALERT_TIME_CRITICAL_RATE:0.85}",
+                                    "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_VOICE_VOLUME:0.7}"
+                                }
+                            ]
+                        },
+                        {
+                            "actions": [
+                                {
+                                    "type": "SPEAK_VOICE",
+                                    "text": "Stand up. Put both feet on the floor. Stretch your arms overhead once. Lower the lights or reduce noise if that helps.",
+                                    "rate": "${FOCUSHELPER_ALERT_TIME_CRITICAL_RATE:0.85}",
+                                    "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_VOICE_VOLUME:0.7}"
+                                }
+                            ]
+                        },
+                        {
+                            "actions": [
+                                {
+                                    "type": "SPEAK_VOICE",
+                                    "text": "Save your work. Write the next tiny step on one line. Then step away for five minutes.",
+                                    "rate": "${FOCUSHELPER_ALERT_TIME_CRITICAL_RATE:0.85}",
+                                    "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_VOICE_VOLUME:0.7}"
+                                }
+                            ]
+                        },
+                        {
+                            "actions": [
+                                {
+                                    "type": "RCHAT_WEBHOOK",
+                                    "enabled": "${FOCUSHELPER_RCHAT_ENABLED:false}",
+                                    "url": "${FOCUSHELPER_RCHAT_WEBHOOK_URL:}",
+                                    "headers": {
+                                        "Authorization": "Bearer ${FOCUSHELPER_RCHAT_TOKEN:}"
+                                    },
+                                    "timeout": "${FOCUSHELPER_RCHAT_TIMEOUT:3s}",
+                                    "retries": "${FOCUSHELPER_RCHAT_RETRIES:1}",
+                                    "retry_backoff": "${FOCUSHELPER_RCHAT_RETRY_BACKOFF:1s}",
+                                    "body": {
+                                        "tenant": "${FOCUSHELPER_RCHAT_TENANT:personal}",
+                                        "message": "Escalation: %username% is still in hyperfocus after %activity_duration% on %subject%."
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "actions": [
+                                {
+                                    "type": "SPEAK_VOICE",
+                                    "text": "You have been focused for a long time. It is okay to stop now. Ask for help if you need it.",
+                                    "rate": "${FOCUSHELPER_ALERT_TIME_CRITICAL_RATE:0.8}",
+                                    "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_VOICE_VOLUME:0.65}"
+                                }
+                            ]
+                        }
+                    ]
+                }
             }
         ],
         "session_timeout": "${FOCUSHELPER_SESSION_TIMEOUT:1h0m0s}",

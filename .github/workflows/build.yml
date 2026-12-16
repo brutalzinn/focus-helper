@@ -39,6 +39,7 @@ jobs:
             go.sum
             goboeing/go.sum
             goyoutube/go.sum
+            magi/go.sum
 
       - name: Test
         run: go test ./src/...
@@ -50,8 +51,15 @@ jobs:
           out="$PWD/dist/focushelper-${{ matrix.name }}"
           mkdir -p "$out"
           go build -o "$out/focushelper${{ matrix.ext }}" ./src/cmd/focus-helper
+          go build -o "$out/focushelper-mcp${{ matrix.ext }}" ./src/cmd/focushelper-mcp
           (cd goboeing && go build -o "$out/goboeing${{ matrix.ext }}" ./cmd/goboeing)
           (cd goyoutube && go build -o "$out/goyoutube${{ matrix.ext }}" ./cmd/goyoutube)
+          if [ "${{ runner.os }}" = macOS ]; then
+            (cd magi && make build)
+            mkdir -p "$out/magi/bin"
+            cp magi/bin/* "$out/magi/bin/"
+            cp magi.yaml scripts/magi-plugin.sh scripts/claude-ping.sh "$out/"
+          fi
           # goboeing needs the sherpa-onnx shared libraries next to it
           libdir=$(cd goboeing && go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-$([ "${{ runner.os }}" = macOS ] && echo macos || echo windows))/lib
           # go list gives a C:\ path on Windows; backslashes break the bash glob

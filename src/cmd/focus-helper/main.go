@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"focus-helper/src/pkg/actions"
 	"focus-helper/src/pkg/activity"
+	"focus-helper/src/pkg/audio"
 	"focus-helper/src/pkg/config"
 	"focus-helper/src/pkg/database"
 	logging "focus-helper/src/pkg/loggin"
 	"focus-helper/src/pkg/mcp"
 	"focus-helper/src/pkg/models"
+	"focus-helper/src/pkg/panel"
 	"focus-helper/src/pkg/plugins"
 	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
@@ -22,6 +24,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -44,6 +47,7 @@ func main() {
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	defer utils.ClearTempAudioOnExit()
+	defer audio.RestoreDucking()
 
 	appConfig, err := loadConfiguration()
 	if err != nil {
@@ -82,13 +86,13 @@ func main() {
 
 	if currentSession != nil {
 		components.appState.CurrentSessionID = currentSession.ID
-		components.appState.ContinuousUsageStartTime = currentSession.StartTime
-		components.appState.LastActivityTime = time.Now()
+		components.appState.ResumeUsage(currentSession.StartTime, time.Now())
 		log.Printf("Resumed existing session (ID: %s) started at: %s",
 			currentSession.ID, currentSession.StartTime.Format("2006-01-02 15:04:05"))
 	} else {
-		components.appState.ContinuousUsageStartTime = time.Now()
+		components.appState.StartUsage(time.Now())
 		components.appState.LastActivityTime = time.Now()
+		components.appState.LastHumanActivityTime = time.Now()
 		log.Println("Starting fresh - no recent session to resume")
 	}
 
@@ -188,6 +192,16 @@ func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	wg.Add(1)
 	go c.activityMonitor.ActivityLoop(ctx, wg)
 
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		addr := panel.Addr()
+		log.Printf("Web panel starting on http://localhost:%s", strings.TrimPrefix(addr, "127.0.0.1:"))
+		if err := panel.Start(ctx, addr, c.appState); err != nil {
+			log.Printf("Panel server error: %v", err)
+		}
+	}()
+
 	if c.mcpServer == nil {
 		return
 	}
@@ -213,9 +227,16 @@ func setupCustomVariables(appState *state.AppState) {
 		return speech.LevelLabel("")
 	})
 	vp.RegisterHandler("activity_duration", func(...string) string {
-		return speech.Duration(time.Since(appState.ContinuousUsageStartTime))
+		return speech.Duration(appState.UsageDurationAt(time.Now()))
 	})
 	vp.RegisterHandler("username", func(...string) string { return appState.AppConfig.Username })
+	vp.RegisterHandler("profile", func(...string) string { return appState.AppConfig.ProfileName })
+	vp.RegisterHandler("subject", func(...string) string {
+		if subject := appState.Subject(); subject != "" {
+			return subject
+		}
+		return "General Use"
+	})
 	vp.RegisterHandler("date", func(...string) string { return speech.Date(now(appState)) })
 	vp.RegisterHandler("time", func(...string) string { return speech.Clock(now(appState)) })
 }
