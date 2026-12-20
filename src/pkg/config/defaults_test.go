@@ -36,8 +36,8 @@ func TestTimeCriticalSensoryAudioAndBackoffDefaults(t *testing.T) {
 	if len(tc.Actions) < 3 {
 		t.Fatalf("time_critical actions = %+v, want sound, speech and Magi", tc.Actions)
 	}
-	if tc.Actions[0].Type != models.ActionSound || tc.Actions[0].SoundFile != "boeing/pull-up.mp3" || tc.Actions[0].Volume != 0.4 {
-		t.Fatalf("first time_critical action = %+v, want pull-up sound at volume 0.4 before speech", tc.Actions[0])
+	if tc.Actions[0].Type != models.ActionSound || tc.Actions[0].SoundFile != "boeing/autopilot_disconnect.mp3" || tc.Actions[0].Volume != 0.4 {
+		t.Fatalf("first time_critical action = %+v, want autopilot_disconnect sound at volume 0.4 before speech", tc.Actions[0])
 	}
 	if tc.Actions[1].Type != models.ActionSpeak {
 		t.Fatalf("second time_critical action = %+v, want voice speech after the sound cue", tc.Actions[1])
@@ -87,9 +87,9 @@ func TestShippedProfilesTimeCriticalAudioOrderAndBackoff(t *testing.T) {
 func checkTimeCriticalAudio(t *testing.T, where string, level models.AlertLevel, checkCap bool) {
 	t.Helper()
 	if len(level.Actions) < 2 || level.Actions[0].Type != models.ActionSound ||
-		level.Actions[0].SoundFile != "boeing/pull-up.mp3" || level.Actions[0].Volume != 0.4 ||
+		level.Actions[0].SoundFile != "boeing/autopilot_disconnect.mp3" || level.Actions[0].Volume != 0.4 ||
 		level.Actions[1].Type != models.ActionSpeak {
-		t.Errorf("%s time_critical actions = %+v, want pull-up at 0.4 before SPEAK_VOICE", where, level.Actions)
+		t.Errorf("%s time_critical actions = %+v, want autopilot_disconnect at 0.4 before SPEAK_VOICE", where, level.Actions)
 	}
 	if level.Repeat == nil || level.Repeat.BackoffFactor != 1.5 || (checkCap && level.Repeat.MaxInterval.Duration != 15*time.Minute) {
 		t.Errorf("%s time_critical repeat = %+v, want backoff 1.5 max 15m", where, level.Repeat)

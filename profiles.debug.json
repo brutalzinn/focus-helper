@@ -97,7 +97,7 @@
                 "actions": [
                     {
                         "type": "SOUND",
-                        "sound_file": "boeing/pull-up.mp3",
+                        "sound_file": "boeing/autopilot_disconnect.mp3",
                         "volume": 0.4
                     },
                     {

@@ -46,6 +46,10 @@ if [ -d "$repo/goboeing/assets/boeing" ]; then
 	mkdir -p "$cfg/assets/boeing"
 	cp -R "$repo/goboeing/assets/boeing/." "$cfg/assets/boeing/"
 fi
+if [ -d "$repo/assets/boeing" ]; then
+	mkdir -p "$cfg/assets/boeing"
+	cp -R "$repo/assets/boeing/." "$cfg/assets/boeing/"
+fi
 rm -f "$app"/*.dylib
 cp "$libdir"/*.dylib "$app/"
 chmod u+w "$app"/*.dylib # read-only in the Go module cache

@@ -214,7 +214,7 @@ func DefaultProfile() models.Config {
 				Tolerance: 12,
 				Threshold: models.Duration{Duration: 2 * time.Hour},
 				Actions: []models.ActionConfig{
-					{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"},
+					{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/autopilot_disconnect.mp3"},
 					{Type: models.ActionSpeak, Text: "Break time now. Focus time %activity_duration%. Stand up. Drink water. Step away from the screen. It is safe to stop.", Rate: 0.85, Volume: 0.7},
 					{Type: models.ActionMagiDecision},
 				},

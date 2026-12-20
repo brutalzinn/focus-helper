@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -145,6 +146,47 @@ func TestMagiDecisionToolNameWithoutToolCallsRunsSafeFallback(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestMagiDecisionSpeaksFallbackWhenRequestFails(t *testing.T) {
+	t.Setenv("FOCUSHELPER_HOOK_LOG", t.TempDir()+"/hook.log")
+	origAsk, origSay := askMagi, sayText
+	defer func() { askMagi, sayText = origAsk, origSay }()
+
+	askMagi = func(context.Context, string) (*magi.Decision, error) {
+		return nil, errors.New("connection refused")
+	}
+	var spoken string
+	sayText = func(text string, _ speech.Options) error { spoken = text; return nil }
+
+	action := models.ActionConfig{Type: models.ActionMagiDecision}
+	err := executeMagiDecision(context.Background(), action)
+	if err == nil {
+		t.Fatal("expected the magi request error to propagate")
+	}
+	if strings.TrimSpace(spoken) == "" {
+		t.Fatal("a failed Magi request left the user with no spoken feedback")
+	}
+}
+
+func TestMagiDecisionSpeaksFallbackWhenNoActionAnswerOrSummary(t *testing.T) {
+	t.Setenv("FOCUSHELPER_HOOK_LOG", t.TempDir()+"/hook.log")
+	origAsk, origSay := askMagi, sayText
+	defer func() { askMagi, sayText = origAsk, origSay }()
+
+	askMagi = func(context.Context, string) (*magi.Decision, error) {
+		return &magi.Decision{Status: "consensus"}, nil
+	}
+	var spoken string
+	sayText = func(text string, _ speech.Options) error { spoken = text; return nil }
+
+	action := models.ActionConfig{Type: models.ActionMagiDecision}
+	if err := executeMagiDecision(context.Background(), action); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(spoken) == "" {
+		t.Fatal("Magi returned nothing usable and the user was left with no spoken feedback")
 	}
 }
 

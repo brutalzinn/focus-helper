@@ -100,9 +100,13 @@ func executeMagiDecision(ctx context.Context, action models.ActionConfig) error 
 	if err != nil {
 		log.Printf("[Magi] request failed: %v", err)
 		loggin.WriteHookEvent(loggin.HookEvent{
-			Source: "magi", Event: "MAGI_DECIDE", Tier: tier, Decision: "error",
-			Reason: err.Error(),
+			Source: "magi", Event: "MAGI_DECIDE", Tier: tier, Decision: "executes",
+			Reason: fmt.Sprintf("safe fallback SPEAK_VOICE after Magi request failed: %v", err),
 		})
+		fallback := magiFallbackText(currentAppState)
+		if sayErr := sayText(fallback, speechOptions(action)); sayErr != nil {
+			log.Printf("[Magi] fallback speech failed: %v", sayErr)
+		}
 		return fmt.Errorf("magi decide: %w", err)
 	}
 	if decision.Action != "" {
@@ -159,7 +163,13 @@ func executeMagiDecision(ctx context.Context, action models.ActionConfig) error 
 		})
 	}
 	if text == "" {
-		return nil
+		// Magi returned no action, no answer, and no summary: never leave the
+		// user with silence after an alert fired MAGI_DECIDE.
+		text = magiFallbackText(currentAppState)
+		loggin.WriteHookEvent(loggin.HookEvent{
+			Source: "magi", Event: "MAGI_DECIDE", Tier: tier, Decision: "executes",
+			Reason: "safe fallback SPEAK_VOICE: Magi returned no action, answer, or summary",
+		})
 	}
 	return sayText(text, speechOptions(action))
 }

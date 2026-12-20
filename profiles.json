@@ -103,7 +103,7 @@
                 "actions": [
                     {
                         "type": "SOUND",
-                        "sound_file": "boeing/pull-up.mp3",
+                        "sound_file": "boeing/autopilot_disconnect.mp3",
                         "volume": "${FOCUSHELPER_ALERT_TIME_CRITICAL_SOUND_VOLUME:0.4}"
                     },
                     {
