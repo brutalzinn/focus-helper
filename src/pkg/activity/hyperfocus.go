@@ -195,8 +195,8 @@ func (hd *HyperfocusDetector) ProgressiveTimeCheck(usageDuration time.Duration) 
 
 func (hd *HyperfocusDetector) HandleIdleTransition() {
 	if hd.appState.Hyperfocus != nil {
-		idleDuration := time.Since(hd.appState.LastHumanActivityTime)
-		hfDuration := time.Since(hd.appState.Hyperfocus.StartTime)
+		idleDuration := wallSince(hd.appState.LastHumanActivityTime)
+		hfDuration := wallSince(hd.appState.Hyperfocus.StartTime)
 		if idleDuration > 0 && hfDuration > 0 {
 			proportion := float64(idleDuration) / float64(hfDuration)
 			levels := hd.appState.AppConfig.AlertLevels

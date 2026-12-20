@@ -65,18 +65,27 @@ func Ping(subject string) {
 	PingWithKind(subject, passive)
 }
 
-// PingWithKind records an explicit human or passive event.
+// PingWithKind records an explicit human or passive event. Passive events
+// (PostToolUse / tool.execute.after) arrive in bursts and must not rapidly
+// switch the active subject: the first passive subject sticks until a human
+// event names a new subject.
 func PingWithKind(subject string, passive bool) {
 	pingMu.Lock()
 	defer pingMu.Unlock()
+	if passive {
+		stale := lastSubject == "" || lastPing.IsZero() || wallSince(lastPing) > 10*time.Minute
+		if stale {
+			lastSubject = subject
+		}
+		lastPing = time.Now()
+		lastPingPassive = true
+		pendingPassive = true
+		return
+	}
 	lastPing = time.Now()
 	lastSubject = subject
-	lastPingPassive = passive
-	if passive {
-		pendingPassive = true
-	} else {
-		pendingHuman = true
-	}
+	lastPingPassive = false
+	pendingHuman = true
 }
 
 // LastPing is when the last ping arrived.
@@ -113,7 +122,7 @@ func takePing() bool {
 func pingSubject(maxAge time.Duration) string {
 	pingMu.Lock()
 	defer pingMu.Unlock()
-	if lastSubject == "" || time.Since(lastPing) >= maxAge {
+	if lastSubject == "" || wallSince(lastPing) >= maxAge {
 		return ""
 	}
 	return lastSubject
@@ -124,4 +133,16 @@ func lastPingWasPassive() bool {
 	pingMu.Lock()
 	defer pingMu.Unlock()
 	return lastPingPassive
+}
+
+// ResetPings clears pending and last ping state (used when a session resets or
+// by tests to isolate package-level hook state).
+func ResetPings() {
+	pingMu.Lock()
+	defer pingMu.Unlock()
+	lastPing = time.Time{}
+	lastSubject = ""
+	lastPingPassive = false
+	pendingHuman = false
+	pendingPassive = false
 }

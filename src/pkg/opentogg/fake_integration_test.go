@@ -1,9 +1,11 @@
 package opentogg_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -180,11 +182,112 @@ func waitFor(t *testing.T, timeout time.Duration, what string, cond func() bool)
 	t.Fatalf("timed out waiting for %s", what)
 }
 
+// Requirement (b): OpenTogg is an optional sink. While enabled, activity ticks
+// update one entry via PUT instead of inflating it with repeated POSTs; when
+// unreachable/disabled core tracking in the local file remains unaffected.
+func TestFakeOpenToggOptionalActivitySinkDoesNotInflateEntries(t *testing.T) {
+	srv, st := newFakeOpenToggServer(t)
+	t.Setenv("FOCUSHELPER_OPENTOGG_ENV", t.TempDir()+"/missing.env")
+	t.Setenv("FOCUSHELPER_OPENTOGG_URL", srv.URL+"/api/v1")
+	t.Setenv("FOCUSHELPER_OPENTOGG_TOKEN", "fake-token")
+	opentogg.ResetDefaultClient()
+
+	path := t.TempDir() + "/focus-time.txt"
+	app := state.NewAppState(state.AppStateDependencies{
+		AppConfig: &models.Config{
+			FocusTimeFile:         path,
+			IdleTimeout:           models.Duration{Duration: 30 * time.Second},
+			ActivityCheckRate:     models.Duration{Duration: 20 * time.Millisecond},
+			HyperfocusMinDuration: models.Duration{Duration: time.Hour},
+			AlertLevels:           nil,
+		},
+	})
+	app.StartUsage(time.Now())
+	activity.ResetPings()
+	t.Cleanup(activity.ResetPings)
+	monitor := activity.NewActivity(app)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go monitor.ActivityLoop(ctx, &wg)
+	stopLoop := func() {
+		cancel()
+		done := make(chan struct{})
+		go func() { wg.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+		}
+	}
+	t.Cleanup(stopLoop)
+
+	activity.PingWithKind("Claude: passive-sink", true)
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		entries, imports, puts := st.snapshot()
+		if imports == 1 && len(entries) == 1 && puts >= 1 &&
+			strings.Contains(entryTagNames(entries[0]), "Relax") {
+			break
+		}
+		if !time.Now().Before(deadline) {
+			var tags []string
+			for _, e := range entries {
+				tags = append(tags, e.Description+":"+entryTagNames(e))
+			}
+			t.Fatalf("timed out waiting for single Relax entry: imports=%d puts=%d entries=%d %v", imports, puts, len(entries), tags)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	_, importsBefore, putsBefore := st.snapshot()
+	time.Sleep(150 * time.Millisecond) // several more ticks
+	entries, imports, puts := st.snapshot()
+	if imports != importsBefore || len(entries) != 1 {
+		t.Fatalf("ticks inflated entries: imports=%d (was %d) entries=%d", imports, importsBefore, len(entries))
+	}
+	if puts <= putsBefore {
+		t.Fatalf("ticks did not update existing entry via PUT: puts=%d (was %d)", puts, putsBefore)
+	}
+
+	activity.PingWithKind("Claude: human-sink", false)
+	waitFor(t, 4*time.Second, "Working entry", func() bool {
+		entries, imports, _ := st.snapshot()
+		return imports == 2 && len(entries) == 2 &&
+			strings.Contains(entryTagNames(entries[1]), "Working")
+	})
+	time.Sleep(100 * time.Millisecond)
+	entries, imports, _ = st.snapshot()
+	if imports != 2 || len(entries) != 2 {
+		t.Fatalf("human ticks inflated entries: imports=%d entries=%d", imports, len(entries))
+	}
+
+	cancel()
+	done := make(chan struct{})
+	go func() { wg.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("activity loop did not stop")
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("local focus-time file missing while OpenTogg sink active: %v", err)
+	}
+}
+
+func entryTagNames(entry fakeOpenToggEntry) string {
+	names := make([]string, 0, len(entry.Tags))
+	for _, tag := range entry.Tags {
+		names = append(names, tag.Name)
+	}
+	return strings.Join(names, ",")
+}
+
 func TestFakeOpenToggHyperfocusWindowEndToEndWithPanel(t *testing.T) {
 	srv, st := newFakeOpenToggServer(t)
 	t.Setenv("FOCUSHELPER_OPENTOGG_ENV", t.TempDir()+"/missing.env")
 	t.Setenv("FOCUSHELPER_OPENTOGG_URL", srv.URL+"/api/v1")
 	t.Setenv("FOCUSHELPER_OPENTOGG_TOKEN", "fake-token")
+	opentogg.ResetDefaultClient()
 
 	app := state.NewAppState(state.AppStateDependencies{AppConfig: &models.Config{}})
 	app.SetSubject("Claude: fake-project")

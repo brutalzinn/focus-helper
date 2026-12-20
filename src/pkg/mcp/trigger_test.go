@@ -6,18 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"focus-helper/src/pkg/database"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/state"
 )
 
 func TestTriggerAlertUpdatesFocusHelperState(t *testing.T) {
 	t.Setenv("FOCUSHELPER_OPENTOGG_ENV", filepath.Join(t.TempDir(), "missing.env"))
-	db, err := database.Init(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
 
 	cfg := &models.Config{
 		AlertLevels: []models.AlertLevel{{
@@ -26,9 +20,9 @@ func TestTriggerAlertUpdatesFocusHelperState(t *testing.T) {
 			Threshold: models.Duration{Duration: 2 * time.Hour},
 		}},
 	}
-	app := state.NewAppState(state.AppStateDependencies{AppConfig: cfg, DB: db})
+	app := state.NewAppState(state.AppStateDependencies{AppConfig: cfg})
 	app.SetCurrentAlertIndex(0)
-	s := NewMCPServer(app, db)
+	s := NewMCPServer(app)
 	before := time.Now()
 	resp := s.handleMethod(MCPRequest{
 		JSONRPC: "2.0", ID: 1, Method: "trigger_alert",
@@ -65,7 +59,7 @@ func TestTriggeredAlertSequenceFillsProfileMagiAction(t *testing.T) {
 		}},
 	}
 	app := state.NewAppState(state.AppStateDependencies{AppConfig: cfg})
-	s := NewMCPServer(app, nil)
+	s := NewMCPServer(app)
 	seq := s.triggeredAlertSequence(0, cfg.AlertLevels[0], -1, true)
 	if len(seq) != 2 {
 		t.Fatalf("sequence length = %d, want profile actions without duplicate Magi action", len(seq))

@@ -32,6 +32,21 @@ func TestToolsListNamesEveryMethod(t *testing.T) {
 	}
 }
 
+// Strict MCP clients (e.g. Claude Code) reject inputSchema.properties being
+// JSON null; every tool with no parameters must still advertise an object.
+func TestToolsAdvertiseObjectPropertiesNeverNull(t *testing.T) {
+	for _, tl := range tools {
+		props, ok := tl.InputSchema["properties"]
+		if !ok {
+			t.Errorf("tool %s has no properties key", tl.Name)
+			continue
+		}
+		if props == nil {
+			t.Errorf("tool %s has nil properties (marshals to JSON null)", tl.Name)
+		}
+	}
+}
+
 func TestToolsCallRunsMethod(t *testing.T) {
 	before := activity.LastPing()
 	resp, _ := (&MCPServer{}).handleProtocol(MCPRequest{JSONRPC: "2.0", ID: 1, Method: "tools/call",

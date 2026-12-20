@@ -31,7 +31,6 @@ func TestPassivePingDoesNotKeepHumanSessionAlive(t *testing.T) {
 	st.LastHumanActivityTime = time.Now().Add(-11 * time.Minute)
 	act := &Activity{
 		appState:           st,
-		sessionManager:     NewSessionManager(st),
 		hyperfocusDetector: NewHyperfocusDetector(st),
 		lastMouseX:         1,
 		lastMouseY:         1,
@@ -55,7 +54,6 @@ func TestHumanPingRefreshesHumanSession(t *testing.T) {
 	st.LastHumanActivityTime = time.Now().Add(-11 * time.Minute)
 	act := &Activity{
 		appState:           st,
-		sessionManager:     NewSessionManager(st),
 		hyperfocusDetector: NewHyperfocusDetector(st),
 		lastMouseX:         1,
 		lastMouseY:         1,

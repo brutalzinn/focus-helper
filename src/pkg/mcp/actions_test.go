@@ -9,7 +9,7 @@ import (
 
 func TestTriggerActionsAcceptsProfileActionsArray(t *testing.T) {
 	app := state.NewAppState(state.AppStateDependencies{AppConfig: &models.Config{}})
-	s := NewMCPServer(app, nil)
+	s := NewMCPServer(app)
 	resp := s.handleMethod(MCPRequest{
 		JSONRPC: "2.0", ID: 1, Method: "trigger_actions",
 		Params: map[string]any{"actions": []any{
@@ -28,7 +28,7 @@ func TestTriggerActionsAcceptsProfileActionsArray(t *testing.T) {
 
 func TestTriggerActionsRejectsEmptyList(t *testing.T) {
 	app := state.NewAppState(state.AppStateDependencies{AppConfig: &models.Config{}})
-	s := NewMCPServer(app, nil)
+	s := NewMCPServer(app)
 	resp := s.handleMethod(MCPRequest{
 		JSONRPC: "2.0", ID: 1, Method: "trigger_actions",
 		Params: map[string]any{"actions": []any{}},

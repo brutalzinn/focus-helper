@@ -103,6 +103,42 @@ func (c *Config) PassiveUsageWeight() float64 {
 	return w
 }
 
+// CapacityConfig tunes context-switch fatigue weighting, cooldown
+// enforcement, and where capacity-mode state persists. All fields are
+// optional pointers so an empty block keeps the defaults below.
+type CapacityConfig struct {
+	ContextWindow     *Duration `json:"context_window,omitempty"`      // sliding window for distinct-context fatigue, default 15m
+	CooldownQuiet     *Duration `json:"cooldown_quiet,omitempty"`      // quiet time with no pings before alert state resets, default 10m
+	ReducedModeFactor *float64  `json:"reduced_mode_factor,omitempty"` // threshold scale in "reduced" mode, default 0.5
+	CrisisWebhookURL  string    `json:"crisis_webhook_url,omitempty"`  // optional POST target fired once on entering crisis mode
+	RuntimeStateFile  string    `json:"runtime_state_file,omitempty"`  // persisted capacity-mode JSON; empty uses the config dir default
+}
+
+func (c *Config) CapacityContextWindow() time.Duration {
+	if c == nil || c.Capacity.ContextWindow == nil {
+		return 15 * time.Minute
+	}
+	return c.Capacity.ContextWindow.Duration
+}
+
+func (c *Config) CapacityCooldownQuiet() time.Duration {
+	if c == nil || c.Capacity.CooldownQuiet == nil {
+		return 10 * time.Minute
+	}
+	return c.Capacity.CooldownQuiet.Duration
+}
+
+func (c *Config) CapacityReducedModeFactor() float64 {
+	if c == nil || c.Capacity.ReducedModeFactor == nil {
+		return 0.5
+	}
+	f := *c.Capacity.ReducedModeFactor
+	if f <= 0 || f > 1 {
+		return 0.5
+	}
+	return f
+}
+
 // RepeatConfig controls what happens after an alert level has already fired.
 // Without it, the legacy threshold/tolerance behaviour is kept.
 type RepeatConfig struct {
@@ -153,28 +189,40 @@ type Config struct {
 	Username               string            `json:"username"`
 	IdleTimeout            Duration          `json:"idle_timeout"`
 	ActivityCheckRate      Duration          `json:"activity_check_rate"`
-	DatabaseFile           string            `json:"database_file"`
 	LogFile                string            `json:"log_file"`
 	Misc                   MiscConfig        `json:"misc"`
 	AlertLevels            []AlertLevel      `json:"alert_levels"`
-	SessionTimeout         Duration          `json:"session_timeout"`
 
 	Speech          SpeechConfig          `json:"speech,omitempty"`
 	PassiveActivity PassiveActivityConfig `json:"passive_activity,omitempty"`
+	Capacity        CapacityConfig        `json:"capacity,omitempty"`
 
 	MCPServerEnabled bool `json:"mcp_server_enabled"` // true enables MCP server
 	MCPServerPort    int  `json:"mcp_server_port"`    // MCP server port
 
-	Plugins []PluginConfig `json:"plugins,omitempty"` // processes started and stopped with focus-helper
+	// FocusTimeFile is the built-in plain-text time tracker path. Empty uses
+	// ~/.local/state/focushelper/focus-time.txt (or FOCUSHELPER_FOCUS_TIME_FILE).
+	FocusTimeFile    string `json:"focus_time_file,omitempty"`
+	TimeTrackingFile string `json:"time_tracking_file,omitempty"`
+
+	Plugins []PluginConfig `json:"plugins,omitempty"` // optional processes started and stopped with focus-helper
 }
 
-// PluginConfig is a plugin process (goboeing, goyoutube) that focus-helper runs.
-// Relative command and dir are relative to the focushelper binary's folder.
+// PluginConfig is a plugin process (goboeing, goyoutube, magi, ...) that
+// focus-helper may run. Relative command and dir are relative to the
+// focushelper binary's folder. Plugins are optional; disabled ones are skipped.
 type PluginConfig struct {
 	Name    string   `json:"name"`
 	Command string   `json:"command"`
 	Args    []string `json:"args,omitempty"`
 	Dir     string   `json:"dir,omitempty"`
+	Enabled *bool    `json:"enabled,omitempty"`
+}
+
+// IsEnabled reports whether the plugin should be launched. Missing enabled
+// means true, matching existing profiles.
+func (p PluginConfig) IsEnabled() bool {
+	return p.Enabled == nil || *p.Enabled
 }
 
 func (d *Duration) UnmarshalJSON(b []byte) (err error) {

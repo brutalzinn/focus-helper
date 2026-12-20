@@ -1,13 +1,15 @@
 package mcp
 
 import (
-	"database/sql"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"focus-helper/src/pkg/actions"
 	"focus-helper/src/pkg/activity"
-	"focus-helper/src/pkg/database"
+	"focus-helper/src/pkg/capacity"
 	"focus-helper/src/pkg/models"
+	"focus-helper/src/pkg/opentogg"
 	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
 	"log"
@@ -82,27 +84,48 @@ type AppStatus struct {
 }
 
 type MCPServer struct {
-	appState  *state.AppState
-	db        *sql.DB
-	mu        sync.RWMutex
-	startTime time.Time
+	appState    *state.AppState
+	capacitySvc *capacity.Service
+	mu          sync.RWMutex
+	startTime   time.Time
 }
 
-func NewMCPServer(appState *state.AppState, db *sql.DB) *MCPServer {
+func NewMCPServer(appState *state.AppState) *MCPServer {
 	return &MCPServer{
 		appState:  appState,
-		db:        db,
 		startTime: time.Now(),
 	}
 }
 
-func (s *MCPServer) Start(port int) error {
-	http.HandleFunc("/mcp", s.handleRequest)
-	http.HandleFunc("/health", s.handleHealth)
-	http.HandleFunc("/status", s.handleStatus)
+// SetCapacityService wires the shared capacity.Service so both the HTTP /v1
+// routes and the MCP tools (get_capacity_status, capacity_control) call the
+// exact same core logic.
+func (s *MCPServer) SetCapacityService(svc *capacity.Service) {
+	s.capacitySvc = svc
+}
 
+func (s *MCPServer) Start(ctx context.Context, port int) error {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/mcp", s.handleRequest)
+	mux.HandleFunc("/health", s.handleHealth)
+	mux.HandleFunc("/status", s.handleStatus)
+	mux.HandleFunc("/v1/status", s.handleV1Status)
+	mux.HandleFunc("/v1/mode", s.handleV1Mode)
+	mux.HandleFunc("/v1/cooldown/ack", s.handleV1CooldownAck)
+	mux.HandleFunc("/v1/events", s.handleV1Events)
+	srv := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: mux}
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdownCtx)
+	}()
 	log.Printf("MCP server starting on port %d", port)
-	return http.ListenAndServe(fmt.Sprintf(":%d", port), nil)
+	err := srv.ListenAndServe()
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }
 
 func (s *MCPServer) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -192,6 +215,10 @@ func (s *MCPServer) handleMethod(req MCPRequest) MCPResponse {
 		return s.handleGetStatistics(req)
 	case "ping":
 		return s.handlePing(req)
+	case "get_capacity_status":
+		return s.handleGetCapacityStatus(req)
+	case "capacity_control":
+		return s.handleCapacityControl(req)
 	default:
 		return MCPResponse{
 			JSONRPC: "2.0",
@@ -209,28 +236,20 @@ func (s *MCPServer) handleGetSessionInfo(req MCPRequest) MCPResponse {
 	defer s.mu.RUnlock()
 
 	now := time.Now()
+	subject := s.appState.Subject()
+	if subject == "" {
+		subject = "General Use"
+	}
+	start := s.appState.UsageStart()
 	sessionInfo := SessionInfo{
 		SessionID:        s.appState.CurrentSessionID,
-		Subject:          "Unknown",
-		StartTime:        now,
+		Subject:          subject,
+		StartTime:        start,
 		CurrentTime:      now,
-		Duration:         0,
-		IsActive:         s.appState.CurrentSessionID != "",
+		Duration:         s.appState.UsageDurationAt(now),
+		IsActive:         !start.IsZero(),
 		LastActivityTime: s.appState.LastActivityTime,
-		IdleDuration:     now.Sub(s.appState.LastHumanActivityTime),
-	}
-
-	if s.appState.CurrentSessionID != "" {
-		session, err := database.GetCurrentSessionWithTimeout(s.db, 24*time.Hour)
-		if err == nil && session != nil {
-			sessionInfo.Subject = session.Subject
-			sessionInfo.StartTime = session.StartTime
-			sessionInfo.Duration = now.Sub(session.StartTime)
-		} else {
-			sessionInfo.Subject = "General Use"
-			sessionInfo.StartTime = s.appState.UsageStart()
-			sessionInfo.Duration = s.appState.UsageDurationAt(now)
-		}
+		IdleDuration:     now.Round(0).Sub(s.appState.LastHumanActivityTime.Round(0)),
 	}
 
 	if s.appState.Hyperfocus != nil {
@@ -551,23 +570,13 @@ func (s *MCPServer) handleStartSession(req MCPRequest) MCPResponse {
 		subject = subj
 	}
 
-	sessionID, err := database.CreateSession(s.db, subject)
-	if err != nil {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32603,
-				Message: "Failed to create session",
-				Data:    err.Error(),
-			},
-		}
-	}
-
+	now := time.Now()
+	sessionID := fmt.Sprintf("session_%d", now.Unix())
 	s.appState.CurrentSessionID = sessionID
-	s.appState.StartUsage(time.Now())
-	s.appState.LastActivityTime = time.Now()
-	s.appState.LastHumanActivityTime = time.Now()
+	s.appState.SetSubject(subject)
+	s.appState.StartUsage(now)
+	s.appState.LastActivityTime = now
+	s.appState.LastHumanActivityTime = now
 
 	return MCPResponse{
 		JSONRPC: "2.0",
@@ -575,7 +584,7 @@ func (s *MCPServer) handleStartSession(req MCPRequest) MCPResponse {
 		Result: map[string]any{
 			"session_id": sessionID,
 			"subject":    subject,
-			"started_at": time.Now(),
+			"started_at": now,
 		},
 	}
 }
@@ -591,23 +600,8 @@ func (s *MCPServer) handleEndSession(req MCPRequest) MCPResponse {
 			},
 		}
 	}
-
-	err := database.EndSession(s.db, s.appState.CurrentSessionID)
-	if err != nil {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32603,
-				Message: "Failed to end session",
-				Data:    err.Error(),
-			},
-		}
-	}
-
 	sessionID := s.appState.CurrentSessionID
 	s.appState.CurrentSessionID = ""
-
 	return MCPResponse{
 		JSONRPC: "2.0",
 		ID:      req.ID,
@@ -630,7 +624,6 @@ func (s *MCPServer) handleUpdateSessionSubject(req MCPRequest) MCPResponse {
 			},
 		}
 	}
-
 	subject, ok := params["subject"].(string)
 	if !ok || subject == "" {
 		return MCPResponse{
@@ -642,7 +635,6 @@ func (s *MCPServer) handleUpdateSessionSubject(req MCPRequest) MCPResponse {
 			},
 		}
 	}
-
 	if s.appState.CurrentSessionID == "" {
 		return MCPResponse{
 			JSONRPC: "2.0",
@@ -653,20 +645,7 @@ func (s *MCPServer) handleUpdateSessionSubject(req MCPRequest) MCPResponse {
 			},
 		}
 	}
-
-	err := database.UpdateSessionSubject(s.db, s.appState.CurrentSessionID, subject)
-	if err != nil {
-		return MCPResponse{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error: &MCPError{
-				Code:    -32603,
-				Message: "Failed to update session subject",
-				Data:    err.Error(),
-			},
-		}
-	}
-
+	s.appState.SetSubject(subject)
 	return MCPResponse{
 		JSONRPC: "2.0",
 		ID:      req.ID,
@@ -678,60 +657,97 @@ func (s *MCPServer) handleUpdateSessionSubject(req MCPRequest) MCPResponse {
 	}
 }
 
+func (s *MCPServer) openToggEntries() ([]opentogg.TimeEntry, error) {
+	client := opentogg.DefaultClient()
+	if !client.Enabled() {
+		return nil, opentogg.ErrDisabled
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return client.ListFocusTimeEntries(ctx)
+}
+
 func (s *MCPServer) handleGetSessionHistory(req MCPRequest) MCPResponse {
 	params, ok := req.Params.(map[string]any)
 	if !ok {
 		params = make(map[string]any)
 	}
-
 	limit := 10
 	if l, ok := params["limit"].(float64); ok && l > 0 {
 		limit = int(l)
 	}
-
 	offset := 0
 	if o, ok := params["offset"].(float64); ok && o >= 0 {
 		offset = int(o)
 	}
-
-	sessions, err := database.GetSessions(s.db, limit, offset)
+	entries, err := s.openToggEntries()
 	if err != nil {
 		return MCPResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
 			Error: &MCPError{
 				Code:    -32603,
-				Message: "Failed to get session history",
+				Message: "Failed to read OpenTogg time entries",
 				Data:    err.Error(),
 			},
 		}
 	}
-
+	if offset >= len(entries) {
+		entries = []opentogg.TimeEntry{}
+	} else {
+		entries = entries[offset:]
+	}
+	if limit < len(entries) {
+		entries = entries[:limit]
+	}
 	return MCPResponse{
 		JSONRPC: "2.0",
 		ID:      req.ID,
-		Result:  sessions,
+		Result:  entries,
 	}
 }
 
 func (s *MCPServer) handleGetStatistics(req MCPRequest) MCPResponse {
-	stats, err := database.GetStatistics(s.db)
+	entries, err := s.openToggEntries()
 	if err != nil {
 		return MCPResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
 			Error: &MCPError{
 				Code:    -32603,
-				Message: "Failed to get statistics",
+				Message: "Failed to read OpenTogg statistics",
 				Data:    err.Error(),
 			},
 		}
 	}
-
+	now := time.Now()
+	var totalSeconds int64
+	hyperfocusEntries := 0
+	for _, e := range entries {
+		end := now
+		if e.StoppedAt != nil {
+			end = *e.StoppedAt
+		}
+		if end.After(e.StartedAt) {
+			totalSeconds += int64(end.Sub(e.StartedAt).Seconds())
+		}
+		for _, tag := range e.Tags {
+			if strings.EqualFold(tag.Name, opentogg.TagHiperfoco) {
+				hyperfocusEntries++
+				break
+			}
+		}
+	}
 	return MCPResponse{
 		JSONRPC: "2.0",
 		ID:      req.ID,
-		Result:  stats,
+		Result: map[string]any{
+			"source":             "OpenTogg",
+			"vector":             opentogg.LoadConfig().VectorName,
+			"total_entries":      len(entries),
+			"total_seconds":      totalSeconds,
+			"hyperfocus_entries": hyperfocusEntries,
+		},
 	}
 }
 
@@ -765,22 +781,13 @@ func (s *MCPServer) getAppStatus() AppStatus {
 		IsRunning:        true,
 		Uptime:           now.Sub(s.startTime),
 		LastActivityTime: s.appState.LastActivityTime,
-		IdleDuration:     now.Sub(s.appState.LastHumanActivityTime),
+		IdleDuration:     now.Round(0).Sub(s.appState.LastHumanActivityTime.Round(0)),
 		Configuration:    s.appState.AppConfig,
 	}
 
 	if s.appState.Hyperfocus != nil {
 		status.LastAlertTime = &s.appState.Hyperfocus.StartTime
 	}
-
-	totalSessions, _ := database.GetTotalSessions(s.db)
-	status.TotalSessions = totalSessions
-
-	activeSessions, _ := database.GetActiveSessions(s.db)
-	status.ActiveSessionCount = len(activeSessions)
-
-	hyperfocusCount, _ := database.GetHyperfocusCount(s.db)
-	status.HyperfocusCount = hyperfocusCount
 
 	return status
 }

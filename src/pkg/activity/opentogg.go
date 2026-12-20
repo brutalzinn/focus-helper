@@ -3,6 +3,7 @@ package activity
 import (
 	"focus-helper/src/pkg/opentogg"
 	"focus-helper/src/pkg/state"
+	"strings"
 	"sync"
 	"time"
 )
@@ -22,6 +23,14 @@ var (
 	enqueueHyperfocusWindow = opentogg.RegisterHyperfocusWindowAsync
 	hyperfocusWindowEnabled = func() bool { return opentogg.DefaultClient().Enabled() }
 )
+
+func isZeroGeneralUseWindow(subject string, start, end time.Time) bool {
+	if end.After(start) {
+		return false
+	}
+	subject = strings.TrimSpace(subject)
+	return subject == "" || strings.EqualFold(subject, "General Use")
+}
 
 func hyperfocusWindowTags(subject string) []string {
 	tags := []string{opentogg.TagHiperfoco}
@@ -58,6 +67,9 @@ func RegisterHyperfocusWindow(appState *state.AppState, level string, at time.Ti
 	key := currentHyperfocusWindow.key
 	start := currentHyperfocusWindow.start
 	currentHyperfocusWindow.mu.Unlock()
+	if isZeroGeneralUseWindow(subject, start, at) {
+		return
+	}
 	enqueueHyperfocusWindow(key, start, at, subject, level, hyperfocusWindowTags(subject))
 }
 
@@ -79,5 +91,8 @@ func CloseHyperfocusWindow(appState *state.AppState, end time.Time) {
 	currentHyperfocusWindow.active = false
 	currentHyperfocusWindow.key = ""
 	currentHyperfocusWindow.mu.Unlock()
+	if isZeroGeneralUseWindow(subject, start, end) {
+		return
+	}
 	enqueueHyperfocusWindow(key, start, end, subject, level, hyperfocusWindowTags(subject))
 }

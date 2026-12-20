@@ -2,13 +2,13 @@ package actions
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"sort"
 	"strings"
 	"time"
 
-	"focus-helper/src/pkg/database"
 	"focus-helper/src/pkg/loggin"
 	"focus-helper/src/pkg/magi"
 	"focus-helper/src/pkg/models"
@@ -19,7 +19,19 @@ import (
 var (
 	askMagi = magi.Ask
 	sayText = speech.SayOptions
+
+	// capacityStatusLine is a test/wiring seam: main.go points it at a closure
+	// over the shared capacity.Service so BuildMagiScenario reports the same
+	// mode/cooldown/window state the HTTP and MCP adapters see. Nil outside
+	// capacity wiring, in which case the line is simply omitted.
+	capacityStatusLine func() string
 )
+
+// SetCapacityStatusLineFn wires a one-line capacity-mode/cooldown/window
+// summary into the Magi scenario prompt.
+func SetCapacityStatusLineFn(fn func() string) {
+	capacityStatusLine = fn
+}
 
 // MagiAvailableTools is included in focus-helper's prompt so the available
 // function calls (and their arguments) are visible to Magi in every scenario.
@@ -31,13 +43,47 @@ const MagiAvailableTools = "Available function calls (MCP tools): " +
 // executeMagiDecision asks Magi what should happen. Magi may execute a
 // focus-helper tool through the MCP bridge (e.g. trigger_alert); when it only
 // returns guidance, focus-helper speaks that answer.
+func magiExplicitlyDisabled() bool {
+	if currentAppState == nil || currentAppState.AppConfig == nil {
+		return false
+	}
+	for _, p := range currentAppState.AppConfig.Plugins {
+		if strings.EqualFold(strings.TrimSpace(p.Name), "magi") {
+			return !p.IsEnabled()
+		}
+	}
+	return false
+}
+
 func executeMagiDecision(ctx context.Context, action models.ActionConfig) error {
+	if magiExplicitlyDisabled() {
+		log.Printf("Magi plugin is disabled; skipping MAGI_DECIDE.")
+		loggin.WriteHookEvent(loggin.HookEvent{
+			Source: "magi", Event: "MAGI_DECIDE", Tier: currentMagiTier(), Decision: "skips",
+			Reason: "magi plugin is disabled in profile",
+		})
+		return nil
+	}
 	scenario := strings.TrimSpace(action.Scenario)
 	if scenario == "" {
 		scenario = strings.TrimSpace(action.Text)
 	}
 	if scenario != "" {
 		scenario = processText(scenario)
+		// Custom prompts still carry the real accumulated session state so Magi
+		// never decides from stale or missing focus telemetry. If the scenario
+		// already has a state section, refresh it with current values.
+		if currentAppState != nil {
+			full := BuildMagiScenario(currentAppState, "")
+			if idx := strings.Index(full, "FOCUS-HELPER DATA:"); idx >= 0 {
+				state := full[idx:]
+				if cut := strings.Index(scenario, "FOCUS-HELPER DATA:"); cut >= 0 {
+					scenario = strings.TrimSpace(scenario[:cut]) + "\n\n" + state
+				} else {
+					scenario = strings.TrimSpace(scenario) + "\n\n" + state
+				}
+			}
+		}
 	} else {
 		scenario = BuildMagiScenario(currentAppState, "The user did not stop after the alert.")
 	}
@@ -75,6 +121,23 @@ func executeMagiDecision(ctx context.Context, action models.ActionConfig) error 
 		log.Printf("Magi executed %s in focus-helper; skipping spoken fallback.", decision.Action)
 		return nil
 	}
+	// Some model replies put a tool name in answer/action without structured
+	// tool_calls (e.g. answer="trigger_actions"), so the tool never ran. Never
+	// speak a bare tool name or log a silent suppression: run a safe SPEAK_VOICE
+	// fallback built from the real accumulated session state.
+	toolName := strings.TrimSpace(decision.Action)
+	if toolName == "" {
+		toolName = toolNameFromAnswer(decision.Answer)
+	}
+	if decision.Status == "consensus" && toolName != "" {
+		fallback := magiFallbackText(currentAppState)
+		loggin.WriteHookEvent(loggin.HookEvent{
+			Source: "magi", Event: "MAGI_DECIDE", Tier: tier, Decision: "executes",
+			Reason: fmt.Sprintf("safe fallback SPEAK_VOICE after unexecuted tool %q without structured tool_calls", toolName),
+		})
+		log.Printf("Magi returned tool %q without structured tool_calls; speaking safe fallback.", toolName)
+		return sayText(fallback, speechOptions(action))
+	}
 	text := strings.TrimSpace(decision.Answer)
 	if text == "" {
 		text = strings.TrimSpace(decision.Summary)
@@ -101,6 +164,73 @@ func executeMagiDecision(ctx context.Context, action models.ActionConfig) error 
 	return sayText(text, speechOptions(action))
 }
 
+func toolNameFromAnswer(answer string) string {
+	trimmed := strings.TrimSpace(answer)
+	if trimmed == "" {
+		return ""
+	}
+	if strings.HasPrefix(trimmed, "{") {
+		var obj map[string]any
+		if json.Unmarshal([]byte(trimmed), &obj) == nil {
+			for _, key := range []string{"tool_name", "tool", "name", "action", "answer"} {
+				if v, ok := obj[key].(string); ok {
+					if name := toolNameFromAnswer(v); name != "" {
+						return name
+					}
+				}
+			}
+		}
+	}
+	candidate := strings.ToLower(trimmed)
+	candidate = strings.Trim(candidate, " \t\r\n\"'`.,;:!")
+	if i := strings.IndexAny(candidate, "({["); i > 0 {
+		candidate = strings.TrimSpace(candidate[:i])
+	}
+	if candidate == "" || strings.ContainsAny(candidate, " \t\r\n") {
+		return ""
+	}
+	known := map[string]bool{
+		"trigger_actions": true, "trigger_alert": true, "log_decision": true,
+		"speak_voice": true, "sound": true, "youtube_audio": true,
+		"webhook": true, "rchat_webhook": true, "magi_decide": true,
+		"stop": true, "notify_user": true,
+	}
+	if known[candidate] {
+		return candidate
+	}
+	// Generic snake_case tool identifier without structured tool_calls.
+	if strings.Contains(candidate, "_") {
+		valid := true
+		for i, r := range candidate {
+			if !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9' && i > 0) || r == '_') {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func magiFallbackText(appState *state.AppState) string {
+	subject := "General Use"
+	var duration time.Duration
+	if appState != nil {
+		if s := strings.TrimSpace(appState.Subject()); s != "" {
+			subject = s
+		}
+		if !appState.UsageStart().IsZero() {
+			duration = appState.UsageDurationAt(time.Now())
+		}
+	}
+	if duration > 0 {
+		return fmt.Sprintf("You have been focused on %s for %s. Take a slow breath and look away from the screen for a moment.", subject, speech.Duration(duration))
+	}
+	return "Take a slow breath and look away from the screen for a moment."
+}
+
 func currentMagiTier() string {
 	if currentAppState != nil && currentAppState.Hyperfocus != nil && currentAppState.Hyperfocus.Level != "" {
 		return currentAppState.Hyperfocus.Level
@@ -118,8 +248,8 @@ func firstLine(text string) string {
 
 // BuildMagiScenario writes the complete focus-helper state for Magi: the
 // event headline, user/profile, session, focus/hyperfocus timers, subjects,
-// alert levels, repeat state, database stats/history and available function
-// calls. It is used for every MAGI_DECIDE prompt.
+// alert levels, repeat state and available function calls. It is used for every
+// MAGI_DECIDE prompt.
 func BuildMagiScenario(appState *state.AppState, headline string) string {
 	now := time.Now()
 	username := "the operator"
@@ -140,8 +270,6 @@ func BuildMagiScenario(appState *state.AppState, headline string) string {
 	maxEnabledIndex := -1
 	currentLevelName := ""
 	var alertLines []string
-	var statLines []string
-	history := ""
 
 	if appState != nil {
 		if cfg := appState.AppConfig; cfg != nil {
@@ -197,24 +325,6 @@ func BuildMagiScenario(appState *state.AppState, headline string) string {
 		currentAlertIndex = appState.CurrentAlertIndex()
 		humanSubjects, passiveSubjects, _ = appState.SubjectSnapshot()
 
-		if appState.DB != nil {
-			if stats, err := database.GetStatistics(appState.DB); err == nil {
-				keys := make([]string, 0, len(stats))
-				for k := range stats {
-					keys = append(keys, k)
-				}
-				sort.Strings(keys)
-				for _, k := range keys {
-					statLines = append(statLines, fmt.Sprintf("%s=%v", k, stats[k]))
-				}
-			}
-			if h, err := database.GetRecentHistorySummary(appState.DB); err == nil {
-				history = strings.TrimSpace(h)
-			}
-		}
-	}
-	if history == "" {
-		history = "none"
 	}
 
 	var b strings.Builder
@@ -255,12 +365,12 @@ func BuildMagiScenario(appState *state.AppState, headline string) string {
 	} else {
 		b.WriteString(strings.Join(alertLines, "\n") + "\n")
 	}
-	statsText := strings.Join(statLines, ", ")
-	if statsText == "" {
-		statsText = "none"
+	b.WriteString("- telemetry_source: OpenTogg (vector Focus Helper) + built-in focus-time file (OpenTogg optional)\n")
+	if capacityStatusLine != nil {
+		if line := strings.TrimSpace(capacityStatusLine()); line != "" {
+			fmt.Fprintf(&b, "- %s\n", line)
+		}
 	}
-	fmt.Fprintf(&b, "- database_stats: %s\n", statsText)
-	fmt.Fprintf(&b, "- recent_history: %s\n", history)
 	fmt.Fprintf(&b, "- %s\n", MagiAvailableTools)
 	return b.String()
 }

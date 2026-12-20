@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"sync"
 	"testing"
 )
 
@@ -174,6 +175,26 @@ func TestMacVolumeFallbackLowVolume(t *testing.T) {
 	}
 }
 
+func TestMacVolumeFallbackRestoresEvenIfVolumeChangedDuringAlert(t *testing.T) {
+	var calls [][]string
+	curve := linearCurve(-40)
+	f := &macVolumeFallback{curve: &curve, run: func(name string, args ...string) ([]byte, error) {
+		calls = append(calls, append([]string{name}, args...))
+		if len(calls) == 1 {
+			return []byte("81,false\n"), nil
+		}
+		return nil, nil
+	}}
+	f.start()
+	f.restore()
+	if len(calls) != 3 {
+		t.Fatalf("got %d calls, want 3 (get, duck, restore): %v", len(calls), calls)
+	}
+	if want := append([]string{osascriptPath}, macVolumeSetArgs(81, false)...); !reflect.DeepEqual(calls[2], want) {
+		t.Errorf("restore call = %q, want %q", calls[2], want)
+	}
+}
+
 func TestMacVolumeFallbackSkipsOnError(t *testing.T) {
 	f := &macVolumeFallback{run: func(name string, args ...string) ([]byte, error) {
 		return []byte("missing value,false"), errors.New("boom")
@@ -193,5 +214,33 @@ func TestPlatformDuckerPlaybackGain(t *testing.T) {
 	d.fallback.active = false
 	if got := d.PlaybackGain(); got != 1 {
 		t.Errorf("inactive PlaybackGain = %v, want 1", got)
+	}
+}
+
+func TestMacVolumeFallbackSerializesConcurrentRestore(t *testing.T) {
+	var mu sync.Mutex
+	var calls [][]string
+	curve := linearCurve(-40)
+	f := &macVolumeFallback{curve: &curve, run: func(name string, args ...string) ([]byte, error) {
+		mu.Lock()
+		calls = append(calls, append([]string{name}, args...))
+		n := len(calls)
+		mu.Unlock()
+		if n == 1 {
+			return []byte("81,false\n"), nil
+		}
+		return nil, nil
+	}}
+	f.start()
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); f.restore() }()
+	}
+	wg.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if len(calls) != 3 {
+		t.Fatalf("got %d osascript calls, want 3: %v", len(calls), calls)
 	}
 }

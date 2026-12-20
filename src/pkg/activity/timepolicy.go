@@ -10,11 +10,6 @@ const (
 	contextSwitchDistinct = 3
 )
 
-type subjectVisit struct {
-	subject string
-	at      time.Time
-}
-
 func hourAt(now time.Time, timeZone string) int {
 	if timeZone != "" {
 		if loc, err := time.LoadLocation(timeZone); err == nil {
@@ -96,37 +91,22 @@ func (m *Activity) developmentFocusActive() bool {
 	return false
 }
 
-func (m *Activity) recordDevelopmentSubject(subject string, at time.Time) {
-	if !isDevelopmentSubject(subject) {
+// recordDevelopmentSubject feeds the shared capacity.Window (not a separate
+// ring buffer) so context-switch fatigue and the advisory override in
+// determineAlertIndexAt both read from one signal.
+func (m *Activity) recordDevelopmentSubject(subject string, at time.Time, passive bool) {
+	if m.capacitySvc == nil || !isDevelopmentSubject(subject) {
 		return
 	}
-	m.subjectVisitsMu.Lock()
-	defer m.subjectVisitsMu.Unlock()
-	cutoff := at.Add(-contextSwitchWindow)
-	kept := m.subjectVisits[:0]
-	for _, visit := range m.subjectVisits {
-		if !visit.at.Before(cutoff) {
-			kept = append(kept, visit)
-		}
+	tier := "human"
+	if passive {
+		tier = "passive"
 	}
-	m.subjectVisits = append(kept, subjectVisit{subject: subject, at: at})
-}
-
-func (m *Activity) hasContextSwitching(at time.Time) bool {
-	m.subjectVisitsMu.Lock()
-	defer m.subjectVisitsMu.Unlock()
-	cutoff := at.Add(-contextSwitchWindow)
-	seen := make(map[string]struct{})
-	for _, visit := range m.subjectVisits {
-		if !visit.at.Before(cutoff) && !visit.at.After(at) && isDevelopmentSubject(visit.subject) {
-			seen[visit.subject] = struct{}{}
-		}
-	}
-	return len(seen) >= contextSwitchDistinct
+	m.capacitySvc.RecordContextEvent(subject, tier, at)
 }
 
 func (m *Activity) resetDevelopmentSubjects() {
-	m.subjectVisitsMu.Lock()
-	m.subjectVisits = nil
-	m.subjectVisitsMu.Unlock()
+	if m.capacitySvc != nil {
+		m.capacitySvc.ResetWindow()
+	}
 }

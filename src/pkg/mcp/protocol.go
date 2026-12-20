@@ -18,6 +18,11 @@ type tool struct {
 }
 
 func schema(props map[string]any, required ...string) map[string]any {
+	if props == nil {
+		// A nil map marshals to JSON null, which strict MCP clients reject
+		// for inputSchema.properties; an empty object is required instead.
+		props = map[string]any{}
+	}
 	s := map[string]any{"type": "object", "properties": props}
 	if len(required) > 0 {
 		s["required"] = required
@@ -37,13 +42,24 @@ var tools = []tool{
 	{"trigger_actions", "Run custom user interactions from an actions array using the profile action schema (SPEAK_VOICE, SOUND, MAGI_DECIDE, webhook, ...).", schema(map[string]any{"actions": actionArraySchema()}, "actions")},
 	{"trigger_hyperfocus", "Enter hyperfocus at the named alert level.", schema(map[string]any{"level": str}, "level")},
 	{"get_hyperfocus_status", "Whether hyperfocus is active, its level and duration.", schema(nil)},
-	{"get_app_status", "focus-helper uptime, activity, session counts and configuration.", schema(nil)},
+	{"get_app_status", "focus-helper uptime, activity and configuration.", schema(nil)},
 	{"start_session", "Start a focus session, optionally naming its subject.", schema(map[string]any{"subject": str})},
 	{"end_session", "End the current focus session.", schema(nil)},
 	{"update_session_subject", "Rename what the current session is about.", schema(map[string]any{"subject": str}, "subject")},
-	{"get_session_history", "Past focus sessions, newest first.", schema(map[string]any{"limit": num, "offset": num})},
-	{"get_statistics", "Focus totals and averages.", schema(nil)},
+	{"get_session_history", "OpenTogg time entries, newest first.", schema(map[string]any{"limit": num, "offset": num})},
+	{"get_statistics", "OpenTogg time entry totals.", schema(nil)},
 	{"ping", "Report activity now; subject names what is being worked on; passive=true marks automatic/background work.", schema(map[string]any{"subject": str, "passive": map[string]any{"type": "boolean"}})},
+	{"get_capacity_status", "Current capacity mode, cooldown state, and context-switch window evaluation.", schema(nil)},
+	{"capacity_control", "Change capacity state. action=set_mode sets the daily mode (normal/reduced/crisis) with mode, reason, ttl_seconds. action=ack_cooldown resets alert/repeat state now with source, note. action=record_event records a context-switch ping with key, tier (human/passive).", schema(map[string]any{
+		"action":      map[string]any{"type": "string", "enum": []string{"set_mode", "ack_cooldown", "record_event"}},
+		"mode":        map[string]any{"type": "string", "enum": []string{"normal", "reduced", "crisis"}},
+		"reason":      str,
+		"ttl_seconds": num,
+		"source":      str,
+		"note":        str,
+		"key":         str,
+		"tier":        map[string]any{"type": "string", "enum": []string{"human", "passive"}},
+	}, "action")},
 }
 
 func actionArraySchema() map[string]any {

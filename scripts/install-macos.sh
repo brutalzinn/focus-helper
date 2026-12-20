@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install focus-helper on macOS for daily use, independent of this checkout.
-# Re-run after pulling changes: it rebuilds, reinstalls and restarts. Config, database,
+# Re-run after pulling changes: it rebuilds, reinstalls and restarts. Config,
 # assets and voice models already installed are kept.
 #
 #   app      ~/Library/Application Support/focushelper/app      (binaries, sherpa libs, hook)
@@ -66,8 +66,8 @@ say "configuring $cfg"
 cp -n profiles.json profiles.debug.json "$cfg/" 2>/dev/null || true
 for p in profiles.json profiles.debug.json; do
 	f="$cfg/$p"
-	jq --arg db "$cfg/focus_helper.db" --arg log "$logs/focushelper.log" --arg models "$cfg/models" --arg magi_dir "${FOCUSHELPER_MAGI_DIR:-}" '
-		map(.database_file = $db | .log_file = $log | .plugins = [
+	jq --arg log "$logs/focushelper.log" --arg models "$cfg/models" --arg magi_dir "${FOCUSHELPER_MAGI_DIR:-}" '
+		map(.log_file = $log | .plugins = [
 			{name: "goboeing", command: "goboeing", args: ["-models", $models]},
 			{name: "goyoutube", command: "goyoutube"},
 			({name: "magi", command: "magi-plugin.sh"} + (if $magi_dir == "" then {} else {args: [$magi_dir]} end))])' "$f" > "$f.tmp" && mv "$f.tmp" "$f"

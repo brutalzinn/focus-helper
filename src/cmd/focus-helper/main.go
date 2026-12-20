@@ -3,18 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 
 	"flag"
-	"fmt"
 	"focus-helper/src/pkg/actions"
 	"focus-helper/src/pkg/activity"
 	"focus-helper/src/pkg/audio"
+	"focus-helper/src/pkg/capacity"
 	"focus-helper/src/pkg/config"
-	"focus-helper/src/pkg/database"
+	"focus-helper/src/pkg/focustime"
 	logging "focus-helper/src/pkg/loggin"
 	"focus-helper/src/pkg/mcp"
 	"focus-helper/src/pkg/models"
+	"focus-helper/src/pkg/opentogg"
 	"focus-helper/src/pkg/panel"
 	"focus-helper/src/pkg/plugins"
 	"focus-helper/src/pkg/speech"
@@ -24,18 +26,17 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
-
-	_ "github.com/mattn/go-sqlite3"
 )
 
 type appComponents struct {
 	activityMonitor *activity.Activity
 	appState        *state.AppState
 	mcpServer       *mcp.MCPServer
+	capacitySvc     *capacity.Service
 }
 
 // instanceLock stays referenced so it is never garbage collected and closed.
@@ -45,7 +46,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(sigChan, shutdownSignals()...)
 	defer utils.ClearTempAudioOnExit()
 	defer audio.RestoreDucking()
 
@@ -54,6 +55,8 @@ func main() {
 		log.Fatalf("Error loading configuration: %v", err)
 	}
 
+	// OpenTogg is optional. The built-in plain-text tracker always works, so
+	// startup never depends on OpenTogg (or any other plugin) being configured.
 	logging.SetupLogger(appConfig)
 	log.Println("--- Starting focus helper ---")
 
@@ -65,50 +68,25 @@ func main() {
 	if err != nil {
 		log.Fatalf("Error initializing components: %v", err)
 	}
-	defer components.appState.DB.Close()
-
-	sessionTimeout := components.appState.AppConfig.SessionTimeout.Duration
-	if sessionTimeout == 0 {
-		sessionTimeout = 1 * time.Hour
-		log.Println("Session timeout not configured, using default: 1 hour")
-	} else {
-		log.Printf("Session timeout configured: %v", sessionTimeout)
-	}
-
-	if err := database.CleanupOldSessions(components.appState.DB, sessionTimeout); err != nil {
-		log.Printf("Warning: Failed to cleanup old sessions: %v", err)
-	}
-
-	currentSession, err := database.GetCurrentSessionWithTimeout(components.appState.DB, sessionTimeout)
-	if err != nil {
-		log.Fatalf("Error checking for active session: %v", err)
-	}
-
-	if currentSession != nil {
-		components.appState.CurrentSessionID = currentSession.ID
-		components.appState.ResumeUsage(currentSession.StartTime, time.Now())
-		log.Printf("Resumed existing session (ID: %s) started at: %s",
-			currentSession.ID, currentSession.StartTime.Format("2006-01-02 15:04:05"))
-	} else {
-		components.appState.StartUsage(time.Now())
-		components.appState.LastActivityTime = time.Now()
-		components.appState.LastHumanActivityTime = time.Now()
-		log.Println("Starting fresh - no recent session to resume")
-	}
 
 	actions.Init(components.appState)
 	setupCustomVariables(components.appState)
+	restoreFocusUsage(ctx, components.appState)
+	clearLocation := time.Local
+	if appConfig.TimeLocation != "" {
+		if loc, err := time.LoadLocation(appConfig.TimeLocation); err == nil {
+			clearLocation = loc
+		}
+	}
+	logging.RunDailyLogClear(ctx, &wg, clearLocation, logging.LogFiles(appConfig.LogFile))
 	startServices(ctx, &wg, components)
 
 	<-sigChan
 	log.Println("Interrupt signal received, initiating shutdown...")
-
-	if components.appState.CurrentSessionID != "" {
-		log.Println("Closing current session...")
-		if err := database.EndSession(components.appState.DB, components.appState.CurrentSessionID); err != nil {
-			log.Printf("Error closing session: %v", err)
-		}
-	}
+	// Stop speech/sounds and restore any ducked system volume before plugins
+	// and services wind down.
+	actions.StopCurrentActions()
+	audio.RestoreDucking()
 
 	cancel()
 
@@ -124,6 +102,8 @@ func main() {
 	case <-time.After(10 * time.Second):
 		log.Println("Shutdown timeout reached, forcing exit.")
 	}
+	// Final generic sweep of any plugin process groups still recorded.
+	plugins.ReapLeftoverGroups(plugins.StopTimeout)
 }
 
 func loadConfiguration() (*models.Config, error) {
@@ -156,26 +136,34 @@ func loadConfiguration() (*models.Config, error) {
 }
 
 func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.Config) (*appComponents, error) {
-	db, err := database.Init(appConfig.DatabaseFile)
-	if err != nil {
-		return nil, err
-	}
-
 	appStateDependencies := state.AppStateDependencies{
 		VarProcessor: variables.NewProcessor(),
-		DB:           db,
 		AppConfig:    appConfig,
 	}
 
 	appState := state.NewAppState(appStateDependencies)
 	wg.Add(1)
 	go appState.EventLoop(ctx, wg)
-	fmt.Println("Event loop started in the background.")
 	activityMonitor := activity.NewActivity(appState)
+
+	capacitySvc := newCapacityService(appConfig, appState)
+	activityMonitor.SetCapacityService(capacitySvc, appConfig.CapacityCooldownQuiet())
+	actions.SetCrisisModeFn(func() bool {
+		return capacitySvc.GetStatus().Mode.Mode == capacity.ModeCrisis
+	})
+	actions.SetCapacityStatusLineFn(func() string {
+		status := capacitySvc.GetStatus()
+		return fmt.Sprintf(
+			"capacity_mode=%s (reason=%q) cooldown_acked=%v distinct_contexts=%d fatigue_multiplier=%.2f",
+			status.Mode.Mode, status.Mode.Reason, status.Cooldown.Acked,
+			status.Window.DistinctContexts, status.Window.FatigueMultiplier,
+		)
+	})
 
 	var mcpServer *mcp.MCPServer
 	if appConfig.MCPServerEnabled {
-		mcpServer = mcp.NewMCPServer(appState, appState.DB)
+		mcpServer = mcp.NewMCPServer(appState)
+		mcpServer.SetCapacityService(capacitySvc)
 		log.Printf("MCP server initialized on port %d", appConfig.MCPServerPort)
 	}
 
@@ -183,11 +171,24 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 		activityMonitor: activityMonitor,
 		appState:        appState,
 		mcpServer:       mcpServer,
+		capacitySvc:     capacitySvc,
 	}, nil
 }
 
+// newCapacityService builds the shared capacity.Service, persisting mode
+// state at <config dir>/runtime-state.json (or CapacityConfig.RuntimeStateFile).
+func newCapacityService(appConfig *models.Config, appState *state.AppState) *capacity.Service {
+	statePath := appConfig.Capacity.RuntimeStateFile
+	if statePath == "" {
+		statePath = filepath.Join(config.GetUserConfigPath(), "runtime-state.json")
+	}
+	store := capacity.NewStore(statePath)
+	notifier := capacity.NewNotifier(appConfig.Capacity.CrisisWebhookURL)
+	app := &capacity.AppState{ResetAlertStateFn: appState.ResetAlertState}
+	return capacity.NewService(app, store, notifier, appConfig.CapacityContextWindow())
+}
+
 func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
-	defer wg.Done()
 	plugins.Start(ctx, wg, c.appState.AppConfig.Plugins)
 	wg.Add(1)
 	go c.activityMonitor.ActivityLoop(ctx, wg)
@@ -209,13 +210,59 @@ func startServices(ctx context.Context, wg *sync.WaitGroup, c *appComponents) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if err := c.mcpServer.Start(c.appState.AppConfig.MCPServerPort); err != nil {
+		if err := c.mcpServer.Start(ctx, c.appState.AppConfig.MCPServerPort); err != nil {
 			log.Printf("MCP server error: %v", err)
 		}
 	}()
 	log.Printf("MCP server started on port %d", c.appState.AppConfig.MCPServerPort)
 
 	go actions.ExecuteSequence(actions.StartupSequence(speech.Text))
+}
+
+// restoreFocusUsage rebuilds the continuous focus clock from OpenTogg (when
+// configured and reachable) or the built-in plain-text focus-time file, so a
+// daemon restart does not drop accumulated focus time and never fails startup.
+func restoreFocusUsage(ctx context.Context, appState *state.AppState) {
+	now := time.Now()
+	idleTimeout := time.Duration(0)
+	configured := ""
+	if appState != nil && appState.AppConfig != nil {
+		idleTimeout = appState.AppConfig.IdleTimeout.Duration
+		configured = appState.AppConfig.FocusTimeFile
+		if configured == "" {
+			configured = appState.AppConfig.TimeTrackingFile
+		}
+	}
+	path := focustime.PathForConfig(configured)
+	var localDuration time.Duration
+	if records, err := focustime.ReadRecords(path); err == nil {
+		localDuration = focustime.RecentFocusDuration(records, now, idleTimeout)
+	} else {
+		log.Printf("Local focus-time file unavailable (%s), starting fresh: %v", path, err)
+	}
+
+	duration := localDuration
+	source := "local focus-time file"
+	if client := opentogg.DefaultClient(); client.Enabled() {
+		callCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		remote, err := client.CurrentFocusDuration(callCtx, now, idleTimeout)
+		cancel()
+		if err != nil {
+			log.Printf("OpenTogg focus telemetry unavailable, using local focus time: %v", err)
+		} else if remote > 0 {
+			duration = remote
+			source = "OpenTogg"
+		}
+	}
+	if duration > 0 {
+		appState.StartUsage(now.Add(-duration))
+		log.Printf("Restored focus time from %s: %s", source, duration.Round(time.Second))
+	} else {
+		appState.StartUsage(now)
+		log.Println("Starting fresh - no active focus time")
+	}
+	appState.LastActivityTime = now
+	appState.LastHumanActivityTime = now
 }
 
 func setupCustomVariables(appState *state.AppState) {

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -143,6 +144,7 @@ type savedSession struct {
 }
 
 type windowsDucker struct {
+	mu       sync.Mutex
 	locked   bool
 	comInit  bool
 	sessions []savedSession
@@ -153,6 +155,8 @@ func newAudioDucker() audioDucker {
 }
 
 func (d *windowsDucker) Begin() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	runtime.LockOSThread()
 	d.locked = true
 
@@ -177,7 +181,12 @@ func (d *windowsDucker) PlaybackGain() float64 {
 }
 
 func (d *windowsDucker) PlaybackStarted(pid int) {
-	if d == nil || pid <= 0 || !d.locked {
+	if d == nil {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if pid <= 0 || !d.locked {
 		return
 	}
 	deadline := time.Now().Add(400 * time.Millisecond)
@@ -198,6 +207,8 @@ func (d *windowsDucker) Restore() {
 	if d == nil {
 		return
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	for i := len(d.sessions) - 1; i >= 0; i-- {
 		s := d.sessions[i]
 		if s.vol == nil {

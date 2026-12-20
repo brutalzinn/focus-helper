@@ -46,6 +46,10 @@ func TestDetectSubject(t *testing.T) {
 }
 
 func TestGetMainSubject(t *testing.T) {
+	originalTitleFunc := titleFunc
+	defer func() { titleFunc = originalTitleFunc }()
+	titleFunc = func() string { return "Some Unknown App" }
+
 	associations := map[string]string{
 		"chrome": "Browsing",
 		"word":   "Writing",

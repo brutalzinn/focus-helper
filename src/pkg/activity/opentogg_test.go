@@ -71,3 +71,35 @@ func TestHyperfocusWindowStartsUpdatesAndCloses(t *testing.T) {
 		}
 	}
 }
+
+func TestHyperfocusWindowSkipsZeroDurationGeneralUse(t *testing.T) {
+	origEnqueue := enqueueHyperfocusWindow
+	origEnabled := hyperfocusWindowEnabled
+	var updates int
+	enqueueHyperfocusWindow = func(string, time.Time, time.Time, string, string, []string) { updates++ }
+	hyperfocusWindowEnabled = func() bool { return true }
+	defer func() {
+		enqueueHyperfocusWindow = origEnqueue
+		hyperfocusWindowEnabled = origEnabled
+		currentHyperfocusWindow.mu.Lock()
+		currentHyperfocusWindow.active = false
+		currentHyperfocusWindow.key = ""
+		currentHyperfocusWindow.start = time.Time{}
+		currentHyperfocusWindow.subject = ""
+		currentHyperfocusWindow.level = ""
+		currentHyperfocusWindow.mu.Unlock()
+	}()
+
+	app := state.NewAppState(state.AppStateDependencies{AppConfig: &models.Config{}})
+	t0 := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	RegisterHyperfocusWindow(app, "time_critical", t0)
+	RegisterHyperfocusWindow(app, "time_critical", t0)
+	if updates != 0 {
+		t.Fatalf("zero-duration General Use hyperfocus window enqueued %d updates", updates)
+	}
+	// Once a real duration exists (the matching close), it is kept in OpenTogg.
+	CloseHyperfocusWindow(app, t0.Add(time.Minute))
+	if updates != 1 {
+		t.Fatalf("closed General Use window enqueued %d updates, want 1", updates)
+	}
+}

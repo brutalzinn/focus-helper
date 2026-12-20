@@ -2,7 +2,6 @@ package state
 
 import (
 	"context"
-	"database/sql"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/variables"
 	"log"
@@ -21,7 +20,6 @@ type AppEvent struct {
 type AppState struct {
 	Hyperfocus               *models.HyperfocusState
 	VarProcessor             *variables.Processor
-	DB                       *sql.DB
 	AppConfig                *models.Config
 	IsListening              atomic.Bool
 	IsActionRunning          bool
@@ -50,7 +48,6 @@ type AppState struct {
 
 type AppStateDependencies struct {
 	AppConfig    *models.Config
-	DB           *sql.DB
 	VarProcessor *variables.Processor
 }
 
@@ -71,7 +68,6 @@ func NewAppState(deps AppStateDependencies) *AppState {
 		IsActionRunning:          false,
 		AppConfig:                deps.AppConfig,
 		VarProcessor:             deps.VarProcessor,
-		DB:                       deps.DB,
 	}
 	state.IsListening.Store(true)
 	if deps.AppConfig != nil {

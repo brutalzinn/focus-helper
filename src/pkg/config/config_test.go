@@ -102,15 +102,15 @@ func TestLoadConfigWithEnvVars_Integration(t *testing.T) {
 		{
 			"name": "test",
 			"hyperfocus_min_duration": "${FOCUSHELPER_HYPERFOCUS_MIN_DURATION:20m0s}",
-			"database_file": "${FOCUSHELPER_DATABASE_FILE:./test.db}"
+			"log_file": "${FOCUSHELPER_LOG_FILE:./test.log}"
 		}
 	]`)
 	defer os.Remove(tempFile)
 	os.Setenv("FOCUSHELPER_HYPERFOCUS_MIN_DURATION", "30m0s")
-	os.Setenv("FOCUSHELPER_DATABASE_FILE", "/custom/path.db")
+	os.Setenv("FOCUSHELPER_LOG_FILE", "/custom/path.log")
 	defer func() {
 		os.Unsetenv("FOCUSHELPER_HYPERFOCUS_MIN_DURATION")
-		os.Unsetenv("FOCUSHELPER_DATABASE_FILE")
+		os.Unsetenv("FOCUSHELPER_LOG_FILE")
 	}()
 
 	profiles, err := LoadProfiles(tempFile)
@@ -126,8 +126,8 @@ func TestLoadConfigWithEnvVars_Integration(t *testing.T) {
 	if profile.HyperfocusMinDuration.Duration != 30*time.Minute {
 		t.Errorf("Expected HyperfocusMinDuration to be 30m, got %v", profile.HyperfocusMinDuration.Duration)
 	}
-	if profile.DatabaseFile != "/custom/path.db" {
-		t.Errorf("Expected DatabaseFile to be '/custom/path.db', got %s", profile.DatabaseFile)
+	if profile.LogFile != "/custom/path.log" {
+		t.Errorf("Expected LogFile to be '/custom/path.log', got %s", profile.LogFile)
 	}
 }
 
@@ -137,7 +137,7 @@ func TestLoadConfigWithDefaultEnvVars(t *testing.T) {
 		{
 			"name": "test",
 			"hyperfocus_min_duration": "${FOCUSHELPER_HYPERFOCUS_MIN_DURATION:20m0s}",
-			"database_file": "${FOCUSHELPER_DATABASE_FILE:./default.db}"
+			"log_file": "${FOCUSHELPER_LOG_FILE:./default.log}"
 		}
 	]`)
 	defer os.Remove(tempFile)
@@ -155,8 +155,8 @@ func TestLoadConfigWithDefaultEnvVars(t *testing.T) {
 	if profile.HyperfocusMinDuration.Duration != 20*time.Minute {
 		t.Errorf("Expected HyperfocusMinDuration to be 20m (default), got %v", profile.HyperfocusMinDuration.Duration)
 	}
-	if profile.DatabaseFile != "./default.db" {
-		t.Errorf("Expected DatabaseFile to be './default.db' (default), got %s", profile.DatabaseFile)
+	if profile.LogFile != "./default.log" {
+		t.Errorf("Expected LogFile to be './default.log' (default), got %s", profile.LogFile)
 	}
 }
 
@@ -248,7 +248,6 @@ func TestLoadConfigWithoutEnvVars(t *testing.T) {
 		{
 			"name": "test_profile",
 			"username": "TestUser",
-			"database_file": "./test.db",
 			"log_file": "./test.log"
 		}
 	]`)
@@ -270,9 +269,6 @@ func TestLoadConfigWithoutEnvVars(t *testing.T) {
 	if profile.Username != "TestUser" {
 		t.Errorf("Expected Username 'TestUser', got '%s'", profile.Username)
 	}
-	if profile.DatabaseFile != "./test.db" {
-		t.Errorf("Expected DatabaseFile './test.db', got '%s'", profile.DatabaseFile)
-	}
 	if profile.LogFile != "./test.log" {
 		t.Errorf("Expected LogFile './test.log', got '%s'", profile.LogFile)
 	}
@@ -283,7 +279,7 @@ func TestLoadConfigWithMissingEnvVars(t *testing.T) {
 		{
 			"name": "test_profile",
 			"username": "${MISSING_VAR:default_user}",
-			"database_file": "${MISSING_DB:./default.db}"
+			"log_file": "${MISSING_LOG:./default.log}"
 		}
 	]`)
 	defer os.Remove(tempFile)
@@ -301,7 +297,7 @@ func TestLoadConfigWithMissingEnvVars(t *testing.T) {
 	if profile.Username != "default_user" {
 		t.Errorf("Expected Username 'default_user', got '%s'", profile.Username)
 	}
-	if profile.DatabaseFile != "./default.db" {
-		t.Errorf("Expected DatabaseFile './default.db', got '%s'", profile.DatabaseFile)
+	if profile.LogFile != "./default.log" {
+		t.Errorf("Expected LogFile './default.log', got '%s'", profile.LogFile)
 	}
 }

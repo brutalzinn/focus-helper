@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const osascriptPath = "/usr/bin/osascript"
@@ -142,6 +143,7 @@ func macDuckSettings(saved macVolumeSettings, curve macVolumeCurve) (macVolumeSe
 // offer per-application ducking without special audio-capture permissions,
 // then restores the exact previous volume and muted state.
 type macVolumeFallback struct {
+	mu     sync.Mutex
 	active bool
 	saved  macVolumeSettings
 	gain   float64
@@ -157,6 +159,8 @@ func (f *macVolumeFallback) runner() commandRunner {
 }
 
 func (f *macVolumeFallback) start() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	run := f.runner()
 	out, err := run(osascriptPath, macVolumeGetArgs()...)
 	if err != nil {
@@ -182,17 +186,31 @@ func (f *macVolumeFallback) start() {
 	f.active = true
 }
 
-func (f *macVolumeFallback) clear() {
-	f.active = false
-	f.gain = 1
+func (f *macVolumeFallback) playbackGain() float64 {
+	if f == nil {
+		return 1
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.active && f.gain > 1 {
+		return f.gain
+	}
+	return 1
 }
 
 func (f *macVolumeFallback) restore() {
-	if f == nil || !f.active {
+	if f == nil {
 		return
 	}
-	f.clear()
-	if _, err := f.runner()(osascriptPath, macVolumeSetArgs(f.saved.Volume, f.saved.Muted)...); err != nil {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !f.active {
+		return
+	}
+	saved := f.saved
+	f.active = false
+	f.gain = 1
+	if _, err := f.runner()(osascriptPath, macVolumeSetArgs(saved.Volume, saved.Muted)...); err != nil {
 		log.Printf("audio duck: restoring macOS output volume: %v", err)
 	}
 }

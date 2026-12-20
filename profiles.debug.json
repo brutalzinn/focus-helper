@@ -22,8 +22,8 @@
         "username": "${FOCUSHELPER_USERNAME:Pilot Alpha One}",
         "idle_timeout": "1m0s",
         "activity_check_rate": "5s",
-        "database_file": "./focus_helper_debug.db",
         "log_file": "./focus_helper_debug.log",
+        "focus_time_file": "${FOCUSHELPER_FOCUS_TIME_FILE:}",
         "speech": {
             "engine": "goboeing",
             "rate": 0.9,
@@ -96,6 +96,11 @@
                 "threshold": "1m20s",
                 "actions": [
                     {
+                        "type": "SOUND",
+                        "sound_file": "boeing/pull-up.mp3",
+                        "volume": 0.4
+                    },
+                    {
                         "type": "SPEAK_VOICE",
                         "text": "Break time now. Focus time %activity_duration%. Stand up. Drink water. Step away from the screen. It is safe to stop.",
                         "rate": 0.85,
@@ -114,6 +119,11 @@
                         {
                             "actions": [
                                 {
+                                    "type": "SOUND",
+                                    "sound_file": "boeing/pull-up.mp3",
+                                    "volume": 0.4
+                                },
+                                {
                                     "type": "SPEAK_VOICE",
                                     "text": "Body check. Unclench your jaw. Drop your shoulders. Look away from the screen for twenty seconds. Take one slow breath.",
                                     "rate": 0.85,
@@ -127,6 +137,11 @@
                         {
                             "actions": [
                                 {
+                                    "type": "SOUND",
+                                    "sound_file": "boeing/pull-up.mp3",
+                                    "volume": 0.4
+                                },
+                                {
                                     "type": "SPEAK_VOICE",
                                     "text": "Water check. Take three slow sips. Do you need the bathroom?",
                                     "rate": 0.85,
@@ -136,6 +151,11 @@
                         },
                         {
                             "actions": [
+                                {
+                                    "type": "SOUND",
+                                    "sound_file": "boeing/pull-up.mp3",
+                                    "volume": 0.4
+                                },
                                 {
                                     "type": "SPEAK_VOICE",
                                     "text": "Stand up. Put both feet on the floor. Stretch your arms overhead once. Lower the lights or reduce noise if that helps.",
@@ -167,7 +187,6 @@
                 }
             }
         ],
-        "session_timeout": "10m0s",
         "mcp_server_enabled": "${FOCUSHELPER_MCP_SERVER_ENABLED:true}",
         "mcp_server_port": "${FOCUSHELPER_MCP_SERVER_PORT:8089}"
     }

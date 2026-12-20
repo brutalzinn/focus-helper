@@ -4,19 +4,14 @@ import (
 	"testing"
 	"time"
 
+	"focus-helper/src/pkg/capacity"
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/state"
 )
 
 func clearPingActivity(t *testing.T) {
 	t.Helper()
-	pingMu.Lock()
-	lastPing = time.Time{}
-	lastSubject = ""
-	lastPingPassive = false
-	pendingHuman = false
-	pendingPassive = false
-	pingMu.Unlock()
+	ResetPings()
 }
 
 func newTimePolicyActivity(tz string) *Activity {
@@ -30,7 +25,11 @@ func newTimePolicyActivity(tz string) *Activity {
 		},
 	}
 	st := state.NewAppState(state.AppStateDependencies{AppConfig: cfg})
-	return &Activity{appState: st, hyperfocusDetector: NewHyperfocusDetector(st)}
+	return &Activity{
+		appState:           st,
+		hyperfocusDetector: NewHyperfocusDetector(st),
+		capacitySvc:        capacity.NewService(nil, nil, nil, contextSwitchWindow),
+	}
 }
 
 func TestTimeOfDayCurfewOverridesDevelopmentFocus(t *testing.T) {
@@ -81,9 +80,9 @@ func TestTimeOfDayCurfewUsesConfiguredTimeZone(t *testing.T) {
 func TestContextSwitchThreeDistinctDevelopmentSubjectsTriggersAdvisory(t *testing.T) {
 	act := newTimePolicyActivity("UTC")
 	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
-	act.recordDevelopmentSubject("Claude: project-a", now.Add(-12*time.Minute))
-	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-6*time.Minute))
-	act.recordDevelopmentSubject("Programming", now.Add(-1*time.Minute))
+	act.recordDevelopmentSubject("Claude: project-a", now.Add(-12*time.Minute), false)
+	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-6*time.Minute), false)
+	act.recordDevelopmentSubject("Programming", now.Add(-1*time.Minute), false)
 
 	if got := act.determineAlertIndexAt(now, 5*time.Minute); got != 0 {
 		t.Fatalf("context switch alert index = %d, want advisory 0", got)
@@ -91,15 +90,15 @@ func TestContextSwitchThreeDistinctDevelopmentSubjectsTriggersAdvisory(t *testin
 
 	// Same subject repeated is still one distinct project.
 	act.resetDevelopmentSubjects()
-	act.recordDevelopmentSubject("Claude: project-a", now.Add(-12*time.Minute))
-	act.recordDevelopmentSubject("Claude: project-a", now.Add(-5*time.Minute))
-	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-1*time.Minute))
+	act.recordDevelopmentSubject("Claude: project-a", now.Add(-12*time.Minute), false)
+	act.recordDevelopmentSubject("Claude: project-a", now.Add(-5*time.Minute), false)
+	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-1*time.Minute), false)
 	if got := act.determineAlertIndexAt(now, 5*time.Minute); got != -1 {
 		t.Fatalf("two distinct subjects triggered advisory: %d", got)
 	}
 
 	// Older than 15 minutes is outside the rolling window.
-	act.recordDevelopmentSubject("Programming", now.Add(-16*time.Minute))
+	act.recordDevelopmentSubject("Programming", now.Add(-16*time.Minute), false)
 	if got := act.determineAlertIndexAt(now, 5*time.Minute); got != -1 {
 		t.Fatalf("stale subject triggered advisory: %d", got)
 	}
@@ -109,9 +108,9 @@ func TestContextSwitchOnlyDuringDaytime(t *testing.T) {
 	clearPingActivity(t)
 	act := newTimePolicyActivity("UTC")
 	now := time.Date(2026, 12, 16, 19, 0, 0, 0, time.UTC)
-	act.recordDevelopmentSubject("Claude: project-a", now.Add(-10*time.Minute))
-	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-5*time.Minute))
-	act.recordDevelopmentSubject("Programming", now.Add(-1*time.Minute))
+	act.recordDevelopmentSubject("Claude: project-a", now.Add(-10*time.Minute), false)
+	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-5*time.Minute), false)
+	act.recordDevelopmentSubject("Programming", now.Add(-1*time.Minute), false)
 	if got := act.determineAlertIndexAt(now, 5*time.Minute); got != -1 {
 		t.Fatalf("night context switch alerted without development focus: %d", got)
 	}
@@ -124,9 +123,9 @@ func TestActivityDurationAccumulatesAcrossDevelopmentSubjects(t *testing.T) {
 	act.appState.RecordSubject("Claude: project-a", false)
 	act.appState.RecordSubject("OpenCode: project-b", false)
 	act.appState.RecordSubject("Programming", false)
-	act.recordDevelopmentSubject("Claude: project-a", now.Add(-20*time.Minute))
-	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-10*time.Minute))
-	act.recordDevelopmentSubject("Programming", now.Add(-2*time.Minute))
+	act.recordDevelopmentSubject("Claude: project-a", now.Add(-20*time.Minute), false)
+	act.recordDevelopmentSubject("OpenCode: project-b", now.Add(-10*time.Minute), false)
+	act.recordDevelopmentSubject("Programming", now.Add(-2*time.Minute), false)
 
 	got := act.appState.UsageDurationAt(now)
 	if got < 29*time.Minute || got > 31*time.Minute {

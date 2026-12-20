@@ -161,9 +161,8 @@ func DefaultProfile() models.Config {
 		Username:          "Pilot Alpha One",
 		IdleTimeout:       models.Duration{Duration: 3 * time.Minute},
 		ActivityCheckRate: models.Duration{Duration: 30 * time.Second},
-		DatabaseFile:      "./focus_helper.db",
 		LogFile:           "./focus_helper.log",
-		SessionTimeout:    models.Duration{Duration: 1 * time.Hour},
+		FocusTimeFile:     "",
 		Speech: models.SpeechConfig{
 			Engine: "goboeing",
 			Rate:   0.9,
@@ -172,6 +171,11 @@ func DefaultProfile() models.Config {
 		PassiveActivity: models.PassiveActivityConfig{
 			SubjectPatterns: models.DefaultPassiveSubjectPatterns(),
 			UsageWeight:     float64Ptr(0),
+		},
+		Capacity: models.CapacityConfig{
+			ContextWindow:     &models.Duration{Duration: 15 * time.Minute},
+			CooldownQuiet:     &models.Duration{Duration: 10 * time.Minute},
+			ReducedModeFactor: float64Ptr(0.5),
 		},
 		MCPServerEnabled: true,
 		MCPServerPort:    8089,
@@ -210,6 +214,7 @@ func DefaultProfile() models.Config {
 				Tolerance: 12,
 				Threshold: models.Duration{Duration: 2 * time.Hour},
 				Actions: []models.ActionConfig{
+					{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"},
 					{Type: models.ActionSpeak, Text: "Break time now. Focus time %activity_duration%. Stand up. Drink water. Step away from the screen. It is safe to stop.", Rate: 0.85, Volume: 0.7},
 					{Type: models.ActionMagiDecision},
 				},
@@ -219,12 +224,12 @@ func DefaultProfile() models.Config {
 					MaxInterval:   models.Duration{Duration: 15 * time.Minute},
 					MaxRepeats:    0,
 					Sequences: []models.ActionSequenceConfig{
-						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Body check. Unclench your jaw. Drop your shoulders. Look away from the screen for twenty seconds. Take one slow breath.", Rate: 0.85, Volume: 0.7}, {Type: models.ActionMagiDecision}}},
-						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Water check. Take three slow sips. Do you need the bathroom?", Rate: 0.85, Volume: 0.7}}},
-						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Stand up. Put both feet on the floor. Stretch your arms overhead once. Lower the lights or reduce noise if that helps.", Rate: 0.85, Volume: 0.7}}},
-						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "Save your work. Write the next tiny step on one line. Then step away for five minutes.", Rate: 0.85, Volume: 0.7}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"}, {Type: models.ActionSpeak, Text: "Body check. Unclench your jaw. Drop your shoulders. Look away from the screen for twenty seconds. Take one slow breath.", Rate: 0.85, Volume: 0.7}, {Type: models.ActionMagiDecision}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"}, {Type: models.ActionSpeak, Text: "Water check. Take three slow sips. Do you need the bathroom?", Rate: 0.85, Volume: 0.7}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"}, {Type: models.ActionSpeak, Text: "Stand up. Put both feet on the floor. Stretch your arms overhead once. Lower the lights or reduce noise if that helps.", Rate: 0.85, Volume: 0.7}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"}, {Type: models.ActionSpeak, Text: "Save your work. Write the next tiny step on one line. Then step away for five minutes.", Rate: 0.85, Volume: 0.7}}},
 						{Actions: []models.ActionConfig{{Type: models.ActionRChatWebhook, Enabled: boolPtr(false), URL: "", Headers: map[string]string{"Authorization": "Bearer "}, Timeout: models.Duration{Duration: 3 * time.Second}, Retries: 1, RetryBackoff: models.Duration{Duration: time.Second}, Body: map[string]string{"tenant": "personal", "message": "Escalation: %username% is still in hyperfocus after %activity_duration% on %subject%."}}}},
-						{Actions: []models.ActionConfig{{Type: models.ActionSpeak, Text: "You have been focused for a long time. It is okay to stop now. Ask for help if you need it.", Rate: 0.8, Volume: 0.65}}},
+						{Actions: []models.ActionConfig{{Type: models.ActionSound, Volume: 0.4, SoundFile: "boeing/pull-up.mp3"}, {Type: models.ActionSpeak, Text: "You have been focused for a long time. It is okay to stop now. Ask for help if you need it.", Rate: 0.8, Volume: 0.65}}},
 					},
 				},
 			},
@@ -277,7 +282,6 @@ func LoadConfig(profileName string, debug bool) (*models.Config, error) {
 		cfg.DEBUG = true
 		log.Printf("DEBUG mode: using %s", profilePath)
 		logDir := filepath.Dir(cfg.LogFile)
-		cfg.DatabaseFile = filepath.Join(logDir, "focus_helper_debug.db")
 		cfg.LogFile = filepath.Join(logDir, "focus_helper_debug.log")
 	}
 	currentConfig = cfg

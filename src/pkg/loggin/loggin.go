@@ -35,6 +35,7 @@ func IsImportantLog(line string) bool {
 		"session timeout",
 		"starting fresh",
 		"resumed existing session",
+		"restored focus time from opentogg",
 		"interrupt signal received",
 		"closing current session",
 		"all services stopped",
@@ -69,7 +70,8 @@ func SetupLogger(appConfig *models.Config) {
 		appConfig.LogFile = "focus_helper.log"
 	}
 
-	f, err := os.OpenFile(appConfig.LogFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
+	// Truncate on every start so each run begins with a clean log file.
+	f, err := os.OpenFile(appConfig.LogFile, os.O_TRUNC|os.O_CREATE|os.O_WRONLY, 0666)
 	if err != nil {
 		log.Fatalf("Error opening log file: %v", err)
 	}

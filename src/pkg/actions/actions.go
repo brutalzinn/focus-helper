@@ -27,7 +27,26 @@ var (
 	actionCancelFn   context.CancelFunc
 	sequenceCancelFn context.CancelFunc
 	speakPhrase      = speech.SayOptions // test seam for split TTS playback
+
+	// isCrisisMode is a test/wiring seam: main.go points it at
+	// capacitySvc.GetStatus().Mode == capacity.ModeCrisis. Left nil (or
+	// returning false) outside crisis mode, in which actions run normally.
+	isCrisisMode func() bool
 )
+
+// SetCrisisModeFn wires the capacity service's crisis check into the action
+// executor, so audible actions (SOUND, SPEAK_VOICE, YOUTUBE_AUDIO) are muted
+// while telemetry/webhook actions keep running.
+func SetCrisisModeFn(fn func() bool) {
+	isCrisisMode = fn
+}
+
+func mutedByCrisisMode(actionType models.ActionType) bool {
+	if isCrisisMode == nil {
+		return false
+	}
+	return isAudibleOutputAction(actionType) && isCrisisMode()
+}
 
 // Alert sequences wait their turn in a FIFO queue and run one at a time,
 // so an alert fired while another is playing is delayed, not lost.
@@ -74,6 +93,10 @@ func executeAction(action models.ActionConfig) error {
 		mu.Unlock()
 	}()
 	log.Printf("EXECUTING ACTION: Type=%s", action.Type)
+	if mutedByCrisisMode(action.Type) {
+		log.Printf("ACTION MUTED: Type=%s (crisis mode)", action.Type)
+		return nil
+	}
 	switch action.Type {
 	case models.ActionSound:
 		return executeSound(ctx, action)
@@ -291,13 +314,21 @@ func processText(text string) string {
 	return text
 }
 
-func actionProducesAudio(action models.ActionConfig) bool {
-	switch action.Type {
-	case models.ActionSound, models.ActionSpeak, models.ActionYoutubeAudio, models.ActionMagiDecision:
+// isAudibleOutputAction is the action types that directly produce sound.
+// MAGI_DECIDE is a decision step, not audible output itself, but its
+// fallback may end up speaking, so actionProducesAudio (used to gate activity
+// listening) includes it separately rather than muting the decision itself.
+func isAudibleOutputAction(actionType models.ActionType) bool {
+	switch actionType {
+	case models.ActionSound, models.ActionSpeak, models.ActionYoutubeAudio:
 		return true
 	default:
 		return false
 	}
+}
+
+func actionProducesAudio(action models.ActionConfig) bool {
+	return isAudibleOutputAction(action.Type) || action.Type == models.ActionMagiDecision
 }
 
 func sequenceProducesAudio(actions []models.ActionConfig) bool {

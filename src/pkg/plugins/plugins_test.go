@@ -57,6 +57,26 @@ func TestStartRestartsAndStops(t *testing.T) {
 	}
 }
 
+func TestStartSkipsDisabledPlugins(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses sh")
+	}
+	t.Setenv("FOCUSHELPER_PLUGIN_PGID_FILE", filepath.Join(t.TempDir(), "pgids.txt"))
+	mark := filepath.Join(t.TempDir(), "ran")
+	disabled := false
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	Start(ctx, &wg, []models.PluginConfig{{
+		Name: "disabled", Command: "/bin/sh", Args: []string{"-c", "echo ran > " + mark}, Enabled: &disabled,
+	}})
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	wg.Wait()
+	if _, err := os.Stat(mark); err == nil {
+		t.Fatal("disabled plugin was launched")
+	}
+}
+
 // A running plugin is stopped on cancel.
 func TestStartStopsLongRunning(t *testing.T) {
 	if runtime.GOOS == "windows" {

@@ -2,8 +2,6 @@ module focus-helper
 
 go 1.26.5
 
-require github.com/mattn/go-sqlite3 v1.14.30
-
 require (
 	github.com/go-vgo/robotgo v0.110.8
 	github.com/stretchr/testify v1.10.0
@@ -19,7 +17,6 @@ require (
 require (
 	github.com/brutalzinn/goboeing v0.0.0
 	github.com/brutalzinn/goyoutube v0.0.0
-	magi v0.0.0
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dblohm7/wingoes v0.0.0-20240820181039-f2b84150679e // indirect
 	github.com/ebitengine/purego v0.8.3 // indirect
@@ -49,6 +46,7 @@ require (
 	golang.org/x/net v0.60.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
+	magi v0.0.0
 )
 
 replace github.com/brutalzinn/goboeing => ./goboeing

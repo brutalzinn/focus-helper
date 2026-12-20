@@ -69,11 +69,28 @@ logs:
 LAUNCH_AGENT := $(HOME)/Library/LaunchAgents/com.focushelper.app.plist
 stop:
 	@launchctl bootout gui/$$(id -u) "$(LAUNCH_AGENT)" 2>/dev/null || true
+	@i=0; while pgrep -x $(BINARY_NAME) >/dev/null 2>&1 && [ $$i -lt 30 ]; do sleep 0.2; i=$$((i+1)); done
 	@pkill -x $(BINARY_NAME) 2>/dev/null || true
-	@echo "focushelper stopped (runs again at next login, or: make start)"
+	@pkill -x goboeing 2>/dev/null || true
+	@pkill -x goyoutube 2>/dev/null || true
+	@pkill -x focushelper-mcp 2>/dev/null || true
+	@pkill -f 'magi-plugin.sh' 2>/dev/null || true
+	@pkill -f 'magi/bin/melchior' 2>/dev/null || true
+	@pkill -f 'magi/bin/balthasar' 2>/dev/null || true
+	@pkill -f 'magi/bin/casper' 2>/dev/null || true
+	@pkill -f 'magi/bin/gateway' 2>/dev/null || true
+	@echo "focushelper and plugins stopped (runs again at next login, or: make start)"
 
 start:
-	@launchctl bootstrap gui/$$(id -u) "$(LAUNCH_AGENT)"
+	@launchctl bootstrap gui/$$(id -u) "$(LAUNCH_AGENT)" 2>/dev/null || true
+	@i=0; while ! curl -sf -m 2 -o /dev/null http://localhost:8089/health; do \
+		i=$$((i+1)); \
+		if [ $$i -ge 30 ]; then \
+			echo "focushelper did not start; see $(LOG_DIR)/focushelper.log"; exit 1; \
+		fi; \
+		sleep 1; \
+	done
+	@echo "focushelper started (panel http://localhost:8000)"
 
 clean:
 	@rm -f $(BINARY_NAME) $(BINARY_NAME)-debug $(BINARY_NAME)-mcp coverage.out coverage.html
