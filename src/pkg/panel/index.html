@@ -4,222 +4,126 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
-<title>Focus Helper × OpenTogg</title>
+<title>Focus Helper</title>
 <style>
   :root {
     color-scheme: light dark;
-    --bg:#f4f6f9; --panel:#fff; --panel2:#eef2f7; --line:#d7dee8; --text:#18212d; --muted:#617085;
-    --accent:#2563eb; --good:#15803d; --warn:#b45309; --bad:#b91c1c; --bar:#3b82f6; --bar2:#10b981; --bar3:#8b5cf6;
+    --bg:#f3f5f4; --panel:#ffffff; --panel2:#eef2f0; --line:#d5ddd9; --text:#1f2a25; --muted:#5d6b63;
+    --accent:#2f6b54; --warn:#8a5a1a; --bad:#9b3b3b; --good:#2f6b54;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg:#0c1016; --panel:#141a22; --panel2:#1a222d; --line:#283343; --text:#dbe3ee; --muted:#8b9ab0;
-      --accent:#60a5fa; --good:#4ade80; --warn:#fbbf24; --bad:#f87171; --bar:#60a5fa; --bar2:#34d399; --bar3:#a78bfa;
+      --bg:#0f1412; --panel:#161d1a; --panel2:#1c2521; --line:#2b3732; --text:#dde7e1; --muted:#93a49b;
+      --accent:#7fb69d; --warn:#d1a45f; --bad:#d98585; --good:#7fb69d;
     }
   }
-  * { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
-  *::-webkit-scrollbar { width:10px; height:10px; }
-  *::-webkit-scrollbar-track { background:transparent; }
-  *::-webkit-scrollbar-thumb { background:var(--line); border-radius:8px; }
+  * { box-sizing:border-box; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text);
-    font:14px/1.5 -apple-system, system-ui, "Segoe UI", sans-serif; }
-  a { color:var(--accent); }
-  .wrap { max-width:1320px; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
-  header { position:sticky; top:0; z-index:10; background:var(--panel); border:1px solid var(--line);
-    border-radius:10px; padding:10px 12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-  header h1 { margin:0; font-size:16px; letter-spacing:.3px; }
-  .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
-  .dot.on { background:var(--good); }
-  .spacer { flex:1; }
-  .btn { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px;
-    padding:6px 10px; font-size:12px; text-decoration:none; cursor:pointer; }
+    font:16px/1.55 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  .wrap { max-width:680px; margin:0 auto; padding:20px 16px 40px; display:flex; flex-direction:column; gap:16px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  header h1 { margin:0; font-size:18px; font-weight:650; letter-spacing:.1px; }
+  #connection { margin:2px 0 0; font-size:12px; color:var(--muted); }
+  .btn { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px;
+    padding:8px 12px; font:inherit; font-size:13px; text-decoration:none; cursor:pointer; }
   .btn:hover { border-color:var(--muted); }
-  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  label.toggle { display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--muted); }
-  .now { border:2px solid var(--line); border-radius:12px; background:var(--panel); padding:14px 16px;
-    display:flex; flex-direction:column; gap:10px; }
-  .now .kicker { font-size:11px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
-  .now .level { font-size:30px; line-height:1.1; font-weight:850; letter-spacing:.5px; text-transform:uppercase; margin:4px 0; }
-  .now .detail { font-size:13px; color:var(--muted); }
-  .now .now-side { display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
-  .now .scale { display:flex; gap:5px; align-items:center; }
-  .now .scale .seg { width:26px; height:7px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); }
-  .now .scale .seg.on { background:var(--muted); border-color:var(--muted); }
-  .now.advisory { border-color:var(--bar); background:color-mix(in srgb, var(--bar) 8%, var(--panel)); }
-  .now.advisory .level { color:var(--bar); }
-  .now.caution { border-color:#a855f7; background:color-mix(in srgb, #a855f7 8%, var(--panel)); }
-  .now.caution .level { color:#a855f7; }
-  .now.warning { border-color:var(--warn); background:color-mix(in srgb, var(--warn) 10%, var(--panel)); }
+  .card, .now { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .now { display:flex; flex-direction:column; gap:8px; border-left:5px solid var(--accent); }
+  .now.advisory { border-left-color:var(--accent); }
+  .now.caution { border-left-color:var(--warn); }
+  .now.warning { border-left-color:var(--warn); background:color-mix(in srgb, var(--warn) 6%, var(--panel)); }
+  .now.time_critical { border:2px solid var(--bad); border-left:6px solid var(--bad);
+    background:color-mix(in srgb, var(--bad) 15%, var(--panel));
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
+  .kicker { margin:0; font-size:12px; color:var(--muted); letter-spacing:.4px; }
+  .level { margin:0; font-size:24px; line-height:1.2; font-weight:700; }
+  .now.caution .level { color:var(--warn); }
   .now.warning .level { color:var(--warn); }
-  .now.time_critical { border-color:var(--bad); background:color-mix(in srgb, var(--bad) 12%, var(--panel));
-    box-shadow:0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent); }
   .now.time_critical .level { color:var(--bad); }
-  .now.time_critical .scale .seg.on { background:var(--bad); border-color:var(--bad); }
-  .kpis { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
-  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; min-width:0; }
-  .kpi .label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; }
-  .kpi .value { font-size:18px; font-weight:650; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .kpi .sub { font-size:11px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .support { border-color:color-mix(in srgb, var(--accent) 35%, var(--line)); }
-  .support-grid { display:grid; grid-template-columns:1fr; gap:12px; }
-  .guidance { font-size:16px; line-height:1.55; color:var(--text); background:var(--panel2);
-    border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:8px; padding:12px; }
-  .support-meta { margin-top:10px; }
-  .level-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-  .chip { font-size:11px; border:1px solid var(--line); border-radius:999px; padding:2px 8px; color:var(--muted); }
-  .chip.reached { color:var(--bar); border-color:var(--bar); }
-  .chip.current { color:var(--bad); border-color:var(--bad); font-weight:700; }
-  .checklist { display:grid; grid-template-columns:1fr; gap:6px; }
-  .check { display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--line);
-    border-radius:8px; background:var(--panel2); font-size:14px; cursor:pointer; min-height:42px; }
-  .check input { width:18px; height:18px; accent-color:var(--good); flex:none; }
-  .check.done { opacity:0.55; text-decoration:line-through; }
-  .grid { display:grid; grid-template-columns:1fr; gap:12px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; min-width:0; }
-  .card h2 { margin:0 0 10px; font-size:13px; letter-spacing:.4px; color:var(--muted); text-transform:uppercase; }
-  .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-  .pill { display:inline-flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:999px;
-    padding:1px 8px; font-size:11px; color:var(--muted); white-space:nowrap; }
-  .pill.hiperfoco { color:var(--warn); border-color:var(--warn); }
-  .pill.working { color:var(--good); border-color:var(--good); }
-  .pill.running { color:var(--good); border-color:var(--good); }
-  .pill.vector { color:var(--accent); border-color:var(--accent); }
-  .filters { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
-  .filters input, .filters select { background:var(--bg); border:1px solid var(--line); color:var(--text);
-    padding:7px 8px; border-radius:6px; font:inherit; font-size:13px; }
-  .filters input { flex:1; min-width:160px; }
-  .bar-row { display:grid; grid-template-columns:minmax(90px, 36%) 1fr auto; align-items:center; gap:8px;
-    font-size:12px; margin:6px 0; }
-  .bar-row .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
-  .bar-track { height:8px; background:var(--panel2); border-radius:999px; overflow:hidden; }
-  .bar-fill { height:100%; background:var(--bar); border-radius:999px; min-width:2px; }
-  .bar-row .num { font-variant-numeric:tabular-nums; color:var(--muted); min-width:56px; text-align:right; }
-  .chart { width:100%; height:180px; overflow-x:auto; overflow-y:hidden; }
-  .chart svg { display:block; min-width:100%; height:100%; }
-  .chart text { fill:var(--muted); font-size:9px; }
-  .chart .gridline { stroke:var(--line); stroke-width:1; }
-  .empty { color:var(--muted); font-size:12px; padding:14px 0; text-align:center; }
-  .exports { display:flex; flex-wrap:wrap; gap:6px; }
-  .table-wrap { overflow:auto; max-height:520px; border:1px solid var(--line); border-radius:8px; }
-  table { width:100%; border-collapse:collapse; font-size:12px; }
-  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-  th { position:sticky; top:0; background:var(--panel2); color:var(--muted); font-size:11px; text-transform:uppercase;
-    letter-spacing:.4px; z-index:1; }
-  tbody tr:hover { background:var(--panel2); }
-  td.num { font-variant-numeric:tabular-nums; white-space:nowrap; }
-  td.desc { max-width:420px; word-break:break-word; }
-  td.time { white-space:nowrap; }
-  .err { color:var(--bad); font-size:12px; }
-  @media (min-width: 760px) {
-    .now { flex-direction:row; align-items:center; justify-content:space-between; }
-    .now-side { align-items:flex-end; }
-    .kpis { grid-template-columns:repeat(3, minmax(0,1fr)); }
-    .support-grid { grid-template-columns:1.15fr .85fr; }
-    .checklist { grid-template-columns:repeat(2, minmax(0,1fr)); }
-  }
-  @media (min-width: 1040px) {
-    .wrap { padding:18px; }
-    .kpis { grid-template-columns:repeat(6, minmax(0,1fr)); }
-    .grid.two { grid-template-columns:1.15fr .85fr; }
+  .now.sensory { border-left-color:var(--good); background:color-mix(in srgb, var(--good) 8%, var(--panel)); }
+  .now.sensory .level { color:var(--good); }
+  .guidance { margin:6px 0 0; font-size:17px; line-height:1.5; }
+  .summary { margin:0; font-size:13px; color:var(--muted); }
+  .card h2 { margin:0 0 6px; font-size:16px; font-weight:650; }
+  .hint { margin:0 0 12px; font-size:13px; color:var(--muted); }
+  .status { margin:10px 0 0; min-height:20px; }
+  .checklist { display:grid; gap:8px; }
+  .check { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--line);
+    border-radius:10px; background:var(--panel2); font-size:15px; cursor:pointer; min-height:52px; }
+  .check:hover { border-color:var(--muted); }
+  .check input { width:20px; height:20px; accent-color:var(--good); flex:none; cursor:pointer; }
+  .check.active { border-color:var(--good); background:color-mix(in srgb, var(--good) 12%, var(--panel2)); font-weight:600; }
+  details.history { padding:0; }
+  details.history summary { padding:16px 18px; font-size:15px; font-weight:600; cursor:pointer; list-style:none;
+    display:flex; align-items:center; justify-content:space-between; }
+  details.history summary::-webkit-details-marker { display:none; }
+  details.history summary::after { content:"Show"; font-size:12px; font-weight:400; color:var(--muted); }
+  details.history[open] summary::after { content:"Hide"; }
+  .history-body { padding:0 18px 18px; display:flex; flex-direction:column; gap:12px; border-top:1px solid var(--line); padding-top:14px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  input[type="search"] { flex:1; min-width:160px; background:var(--bg); border:1px solid var(--line); color:var(--text);
+    padding:9px 10px; border-radius:8px; font:inherit; font-size:14px; }
+  .table-wrap { overflow:auto; max-height:360px; border:1px solid var(--line); border-radius:8px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { position:sticky; top:0; background:var(--panel2); color:var(--muted); font-size:12px; font-weight:600; }
+  td.num, td.time { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td.desc { max-width:340px; word-break:break-word; }
+  .empty { color:var(--muted); font-size:13px; padding:16px 0; text-align:center; }
+  .running { color:var(--good); font-weight:600; }
+  .err { color:var(--bad); font-size:13px; }
+  @media (max-width: 520px) {
+    .wrap { padding:14px 12px 28px; }
+    .card, .now { padding:15px; }
+    details.history summary { padding:15px; }
+    .history-body { padding:0 15px 15px; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>✈ Focus Helper × OpenTogg</h1>
-    <span class="live"><span id="liveDot" class="dot"></span><span id="liveText">connecting…</span></span>
-    <span class="spacer"></span>
-    <span id="updated" style="font-size:11px;color:var(--muted)"></span>
-    <label class="toggle"><input type="checkbox" id="auto" checked /> auto refresh</label>
-    <button class="btn" id="refresh">refresh</button>
+    <div>
+      <h1>Focus Helper</h1>
+      <p id="connection">Connecting…</p>
+    </div>
+    <button class="btn" id="refresh">Refresh</button>
   </header>
 
-  <div id="fatal" class="err" style="display:none"></div>
+  <main class="wrap" style="padding:0; max-width:none; margin:0;">
+    <section id="nowCard" class="now" role="status" aria-live="polite">
+      <p class="kicker">Right now</p>
+      <h2 class="level" id="nowLevel">Normal operation</h2>
+      <p class="guidance" id="guidance">Loading current guidance…</p>
+      <p class="summary" id="nowSummary"></p>
+    </section>
 
-  <section id="nowCard" class="now normal" role="status" aria-live="polite">
-    <div class="now-main">
-      <div class="kicker">Now · current focus state</div>
-      <div class="level" id="nowLevel">NORMAL OPERATION</div>
-      <div class="detail" id="nowDetail">waiting for focus-helper status…</div>
-    </div>
-    <div class="now-side">
-      <div class="scale" id="nowScale" title="alert level severity"></div>
-      <div class="detail" id="nowTimes"></div>
-    </div>
-  </section>
+    <section class="card" aria-labelledby="sensoryTitle">
+      <h2 id="sensoryTitle">Body &amp; sensory check</h2>
+      <p class="hint">Check one item to start a timer in OpenTogg. Uncheck it to save the time entry.</p>
+      <div id="sensoryChecklist" class="checklist"></div>
+      <p id="sensoryStatus" class="hint status"></p>
+    </section>
 
-  <section class="card support">
-    <h2>Autism spectrum support · what helps right now</h2>
-    <div class="support-grid">
-      <div>
-        <div class="guidance" id="supportGuidance">Loading current guidance…</div>
-        <div class="row support-meta" id="supportMeta"></div>
-        <div class="level-chips" id="supportLevels"></div>
+    <details class="card history" id="history">
+      <summary>History and export</summary>
+      <div class="history-body">
+        <p id="historySummary" class="summary"></p>
+        <div class="row">
+          <input id="search" type="search" placeholder="Search entries" aria-label="Search entries" />
+          <a class="btn" href="/api/export?format=csv">Export CSV</a>
+          <a class="btn" href="/api/export?format=json">Export JSON</a>
+        </div>
+        <p id="historyMessage" class="hint" style="margin:0"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Start</th><th>Duration</th><th>Vector</th><th>Tags</th><th>Description</th></tr></thead>
+            <tbody id="entriesBody"></tbody>
+          </table>
+        </div>
       </div>
-      <div>
-        <div style="font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Body &amp; sensory check</div>
-        <div class="checklist" id="sensoryChecklist"></div>
-        <div class="detail" id="sensoryStatus" style="margin-top:8px"></div>
-      </div>
-    </div>
-  </section>
-
-  <div class="grid two">
-    <section class="card">
-      <h2>Live focus</h2>
-      <div class="row" id="liveStatus"></div>
-    </section>
-    <section class="card">
-      <h2>Export time entries</h2>
-      <div class="exports">
-        <a class="btn primary" href="/api/export?format=csv">Entries CSV</a>
-        <a class="btn" href="/api/export?format=json">Entries JSON</a>
-        <button class="btn" id="refresh2">refresh data</button>
-      </div>
-    </section>
-  </div>
-
-  <div class="kpis">
-    <div class="kpi"><div class="label">Entries</div><div class="value" id="kEntries">—</div><div class="sub" id="kEntriesSub">OpenTogg time entries</div></div>
-    <div class="kpi"><div class="label">Total time</div><div class="value" id="kTotal">—</div><div class="sub">tracked duration</div></div>
-    <div class="kpi"><div class="label">Today</div><div class="value" id="kToday">—</div><div class="sub">entries started today</div></div>
-    <div class="kpi"><div class="label">Hiperfoco</div><div class="value" id="kHyper">—</div><div class="sub">tagged #Hiperfoco</div></div>
-    <div class="kpi"><div class="label">Working</div><div class="value" id="kWorking">—</div><div class="sub">tagged #Working</div></div>
-    <div class="kpi"><div class="label">Running</div><div class="value" id="kRunning">—</div><div class="sub" id="kRunningSub">open timer</div></div>
-  </div>
-
-  <div class="grid two">
-    <section class="card">
-      <h2>Tracked time · last 14 days</h2>
-      <div class="chart" id="chartDays"></div>
-    </section>
-    <section class="card">
-      <h2>Time by vector</h2>
-      <div id="vectorsBars"></div>
-    </section>
-  </div>
-
-  <section class="card">
-    <h2>Time by tag</h2>
-    <div id="tagsBars"></div>
-  </section>
-
-  <section class="card">
-    <h2>All time entries <span id="shownCount" style="text-transform:none;font-weight:400"></span></h2>
-    <div class="filters">
-      <input id="search" type="search" placeholder="search description, vector, tag…" />
-      <select id="vectorFilter"><option value="">all vectors</option></select>
-      <select id="tagFilter"><option value="">all tags</option></select>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Start</th><th>Stop</th><th>Duration</th><th>Vector</th><th>Tags</th><th>Description</th></tr></thead>
-        <tbody id="entriesBody"></tbody>
-      </table>
-    </div>
-  </section>
+    </details>
+  </main>
 </div>
 
 <script>
@@ -239,13 +143,6 @@ const fmtTime = (v) => {
   const p = (x) => String(x).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-const shortTime = (v) => {
-  if (!v) return '';
-  const d = new Date(v);
-  if (isNaN(d)) return '';
-  const p = (x) => String(x).padStart(2, '0');
-  return `${p(d.getMonth()+1)}/${p(d.getDate())}`;
-};
 const entryDur = (e) => {
   const start = new Date(e.started_at).getTime();
   const end = e.stopped_at ? new Date(e.stopped_at).getTime() : Date.now();
@@ -255,8 +152,14 @@ const entryTags = (e) => (e.tags || []).map(t => t.name);
 const entryVector = (e) => e.vector?.name || '';
 
 let allEntries = [];
+let entriesVersion = 0;
+let loadInFlight = false;
 let liveStatus = null;
+let sensoryBusy = false;
+let sensoryPending = null;
+let sensoryError = '';
 
+const SENSORY_PREFIX = 'Body & sensory check: ';
 const SENSORY_ITEMS = [
   'Unclench jaw / drop shoulders',
   'Take one slow breath',
@@ -268,277 +171,316 @@ const SENSORY_ITEMS = [
   'Stand up and stretch',
 ];
 
-function loadSensoryChecks() {
-  try { return JSON.parse(localStorage.getItem('fh-sensory-check') || '{}') || {}; }
-  catch { return {}; }
+function sensoryItemFromEntry(entry) {
+  const desc = String(entry?.description || '');
+  if (!desc.startsWith(SENSORY_PREFIX)) return '';
+  return desc.slice(SENSORY_PREFIX.length).trim();
+}
+
+function activeSensoryEntry() {
+  return allEntries.find(e => !e.stopped_at && sensoryItemFromEntry(e)) || null;
+}
+
+function renderSensoryStatus() {
+  const status = $('sensoryStatus');
+  if (sensoryError) { status.textContent = sensoryError; status.className = 'hint status err'; return; }
+  status.className = 'hint status';
+  if (sensoryBusy) { status.textContent = 'Updating timer…'; return; }
+  const entry = activeSensoryEntry();
+  if (entry) {
+    status.textContent = `Timer running: ${sensoryItemFromEntry(entry)} · ${fmtDur(entryDur(entry))}`;
+  } else {
+    status.textContent = 'No timer running.';
+  }
 }
 
 function renderSensoryChecklist() {
-  const saved = loadSensoryChecks();
   const host = $('sensoryChecklist');
-  host.innerHTML = SENSORY_ITEMS.map((label, i) => `
-    <label class="check ${saved[i] ? 'done' : ''}">
-      <input type="checkbox" data-idx="${i}" ${saved[i] ? 'checked' : ''} />
-      <span>${esc(label)}</span>
-    </label>`).join('');
-  host.querySelectorAll('input').forEach(input => {
-    input.addEventListener('change', async (e) => {
-      const input = e.target;
-      const idx = input.dataset.idx;
-      if (!input.checked) {
-        const state = loadSensoryChecks();
-        state[idx] = false;
-        try { localStorage.setItem('fh-sensory-check', JSON.stringify(state)); } catch {}
-        input.closest('.check').classList.remove('done');
-        return;
-      }
-      const item = SENSORY_ITEMS[Number(idx)];
-      input.closest('.check').classList.add('done');
-      input.disabled = true;
-      const status = $('sensoryStatus');
-      status.textContent = `registering “${item}” to OpenTogg…`;
-      try {
-        const r = await fetch('/api/sensory', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ item }),
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
-        status.textContent = `registered “${item}” to OpenTogg`;
-        load();
-      } catch (err) {
-        status.textContent = `OpenTogg registration failed: ${err.message}`;
-      } finally {
-        // Reset the item after it is checked so it can be used again later.
-        input.checked = false;
-        input.disabled = false;
-        input.closest('.check').classList.remove('done');
-        const state = loadSensoryChecks();
-        state[idx] = false;
-        try { localStorage.setItem('fh-sensory-check', JSON.stringify(state)); } catch {}
-      }
+  if (!host.dataset.built) {
+    host.innerHTML = SENSORY_ITEMS.map((label, i) => `
+      <label class="check" data-item="${esc(label)}">
+        <input type="checkbox" data-idx="${i}" />
+        <span>${esc(label)}</span>
+      </label>`).join('');
+    host.querySelectorAll('input').forEach(input => {
+      input.addEventListener('change', () => {
+        const item = input.closest('.check').dataset.item;
+        toggleSensoryTimer(item, input.checked);
+      });
     });
+    host.dataset.built = '1';
+  }
+  let activeItem = sensoryItemFromEntry(activeSensoryEntry());
+  if (sensoryBusy && sensoryPending) {
+    activeItem = sensoryPending.start ? sensoryPending.item : '';
+  }
+  host.querySelectorAll('label.check').forEach(label => {
+    const active = label.dataset.item === activeItem;
+    const input = label.querySelector('input');
+    label.classList.toggle('active', active);
+    input.checked = active;
+    input.disabled = sensoryBusy;
   });
+  renderSensoryStatus();
 }
 
-function renderLive() {
+function applyStartedSensoryEntry(item, entry) {
+  const startedAt = entry?.started_at || new Date().toISOString();
+  const externalID = entry?.external_id || ('pending-' + Date.now());
+  const saved = {
+    id: entry?.id || 0,
+    external_id: externalID,
+    description: entry?.description || (SENSORY_PREFIX + item),
+    started_at: startedAt,
+    stopped_at: null,
+    vector: entry?.vector || null,
+    tags: entry?.tags || [],
+  };
+  allEntries = allEntries
+    .filter(e => e.external_id !== externalID)
+    .map(e => (!e.stopped_at ? { ...e, stopped_at: startedAt } : e));
+  allEntries.unshift(saved);
+}
+
+function applyStoppedSensoryEntry(item, stoppedAt) {
+  const stamp = stoppedAt || new Date().toISOString();
+  allEntries = allEntries.map(e =>
+    (!e.stopped_at && sensoryItemFromEntry(e) === item) ? { ...e, stopped_at: stamp } : e);
+}
+
+async function toggleSensoryTimer(item, start) {
+  sensoryBusy = true;
+  sensoryPending = { item, start };
+  sensoryError = '';
+  renderSensoryChecklist();
+  let changed = false;
+  try {
+    const r = await fetch('/api/sensory', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ item }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+    if (Boolean(data.running) !== Boolean(start)) {
+      throw new Error(start ? 'timer did not start' : 'timer did not stop');
+    }
+    if (start) applyStartedSensoryEntry(item, data.entry);
+    else applyStoppedSensoryEntry(item, data.stopped_at);
+    entriesVersion++;
+    changed = true;
+  } catch (err) {
+    sensoryError = `Timer failed: ${err.message}`;
+  } finally {
+    sensoryBusy = false;
+    sensoryPending = null;
+    if (changed) renderAll();
+    else renderSensoryChecklist();
+  }
+}
+
+function renderNowCard() {
+  const card = $('nowCard');
+  const sensory = activeSensoryEntry();
+  if (sensory) {
+    const item = sensoryItemFromEntry(sensory);
+    card.className = 'now sensory';
+    $('nowLevel').textContent = 'Sensory check';
+    $('guidance').textContent = `${item}. Take your time — uncheck when you are done.`;
+    $('nowSummary').textContent = `Running ${fmtDur(entryDur(sensory))}`;
+    return;
+  }
   const s = liveStatus || {};
   const level = s.current_level || 'normal operation';
   const levelClass = String(level).toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  const card = $('nowCard');
   card.className = 'now ' + levelClass;
-  $('nowLevel').textContent = String(level).replace(/_/g, ' ').toUpperCase();
-  const subject = s.subject || 'no subject yet';
-  const hf = s.hyperfocus_active
-    ? `hyperfocus active for ${fmtDur(s.hyperfocus_seconds || 0)}`
-    : 'no active hyperfocus';
-  $('nowDetail').textContent = `Subject: ${subject} · Focus ${fmtDur(s.usage_seconds || 0)} · ${hf} · Idle ${fmtDur(s.idle_seconds || 0)}`;
-  $('nowTimes').textContent = `updated ${fmtTime(s.now)}`;
-  const names = s.alert_level_names && s.alert_level_names.length ? s.alert_level_names : ['advisory','caution','warning','time_critical'];
-  const idx = Math.max(0, s.current_level_index || 0);
-  $('nowScale').innerHTML = names.map((name, i) =>
-    `<span class="seg ${i < idx ? 'on' : ''}" title="${esc(name)} ${i + 1}"></span>`).join('');
-  renderSupport(s);
+  $('nowLevel').textContent = String(level).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  $('guidance').textContent = s.guidance || 'No alert active. Keep pacing yourself — you can take a break at any time.';
   const parts = [];
-  parts.push(`<span class="pill ${s.listening ? 'running' : ''}">listening: ${s.listening ? 'on' : 'paused'}</span>`);
-  parts.push(`<span class="pill vector">subject: ${esc(s.subject || 'none')}</span>`);
-  parts.push(`<span class="pill ${s.hyperfocus_active ? 'hiperfoco' : ''}">${s.hyperfocus_active ? 'Hiperfoco: ' + esc(s.hyperfocus_level) : 'normal operation'}</span>`);
-  parts.push(`<span class="pill">profile: ${esc(s.profile || 'default')}</span>`);
-  parts.push(`<span class="pill ${s.opentogg_enabled ? 'working' : ''}">OpenTogg: ${s.opentogg_enabled ? 'connected' : 'not configured'}</span>`);
-  $('liveStatus').innerHTML = parts.join('');
+  if (s.subject) parts.push(`Subject: ${s.subject}`);
+  if (s.hyperfocus_active) parts.push(`Hyperfocus ${fmtDur(s.hyperfocus_seconds || 0)}`);
+  else parts.push(`Focus ${fmtDur(s.usage_seconds || 0)}`);
+  if (!s.at_maximum_level && s.next_level) parts.push(`Next cue in ${fmtDur(s.next_level_seconds || 0)}`);
+  $('nowSummary').textContent = parts.join(' · ');
 }
 
-function renderSupport(s) {
-  const level = String(s.current_level || 'normal operation');
-  $('supportGuidance').textContent = s.guidance || 'No alert active. Keep pacing yourself — you can take a break at any time.';
-  const meta = [];
-  meta.push(`<span class="pill vector">level: ${esc(level.replace(/_/g, ' '))}</span>`);
-  if (s.at_maximum_level) {
-    meta.push(`<span class="pill hiperfoco">maximum level reached</span>`);
-  } else if (s.next_level) {
-    meta.push(`<span class="pill">next cue: ${esc(s.next_level)} in ${fmtDur(s.next_level_seconds || 0)}</span>`);
-  }
-  meta.push(`<span class="pill ${s.hyperfocus_active ? 'hiperfoco' : ''}">hyperfocus: ${s.hyperfocus_active ? fmtDur(s.hyperfocus_seconds || 0) : 'none'}</span>`);
-  meta.push(`<span class="pill">focus time: ${fmtDur(s.usage_seconds || 0)}</span>`);
-  meta.push(`<span class="pill">idle: ${fmtDur(s.idle_seconds || 0)}</span>`);
-  meta.push(`<span class="pill">calm voice: rate ${Number(s.speech_rate || 0).toFixed(2)} · vol ${Number(s.speech_volume || 0).toFixed(2)}</span>`);
-  if (s.time_location) meta.push(`<span class="pill">time zone: ${esc(s.time_location)}</span>`);
-  $('supportMeta').innerHTML = meta.join('');
-  const levels = s.alert_levels || [];
-  $('supportLevels').innerHTML = levels.map(lv =>
-    `<span class="chip ${lv.current ? 'current' : lv.reached ? 'reached' : ''}" title="threshold ${fmtDur(lv.threshold_seconds)}">${lv.index}. ${esc(lv.name)} · ${fmtDur(lv.threshold_seconds)}</span>`).join('');
+function renderLive() {
+  renderNowCard();
 }
 
-function renderBarList(host, rows, colorFn) {
-  if (!rows.length) { host.innerHTML = '<div class="empty">No data yet.</div>'; return; }
-  const max = Math.max(...rows.map(r => r.value), 1);
-  host.innerHTML = rows.map(r => `
-    <div class="bar-row">
-      <span class="name" title="${esc(r.name)}">${esc(r.name)}</span>
-      <span class="bar-track"><span class="bar-fill" style="width:${Math.max(2, r.value / max * 100)}%;background:${colorFn ? colorFn(r) : 'var(--bar)'}"></span></span>
-      <span class="num">${fmtDur(r.value)}</span>
-    </div>`).join('');
-}
-
-function renderDaysChart(entries) {
-  const host = $('chartDays');
-  if (!entries.length) { host.innerHTML = '<div class="empty">No entries yet.</div>'; return; }
-  const days = [];
-  const today = new Date(); today.setHours(0,0,0,0);
-  const byDay = {};
-  for (const e of entries) {
-    const d = new Date(e.started_at); d.setHours(0,0,0,0);
-    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    byDay[key] = (byDay[key] || 0) + entryDur(e);
-  }
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(today); d.setDate(today.getDate() - i);
-    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    days.push({ label: `${d.getMonth()+1}/${d.getDate()}`, value: byDay[key] || 0 });
-  }
-  const max = Math.max(1, ...days.map(d => d.value));
-  const width = 520, height = 170, padL = 32, padB = 24, padT = 10, plotH = height - padB - padT, plotW = width - padL - 8;
-  const slot = plotW / days.length, barW = Math.min(22, slot * 0.6);
-  let svg = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMinYMin meet">`;
-  for (let g = 0; g <= 3; g++) {
-    const y = padT + plotH - plotH * g / 3;
-    svg += `<line class="gridline" x1="${padL}" y1="${y}" x2="${width-4}" y2="${y}"/>`;
-    svg += `<text x="${padL-4}" y="${y+3}" text-anchor="end">${esc(fmtDur(max*g/3))}</text>`;
-  }
-  days.forEach((d, i) => {
-    const h = Math.max(1, d.value / max * plotH);
-    const x = padL + i * slot + (slot - barW) / 2;
-    const y = padT + plotH - h;
-    svg += `<rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="2" fill="var(--bar)"><title>${d.label}: ${fmtDur(d.value)}</title></rect>`;
-    if (i % 2 === 0 || days.length <= 7) svg += `<text x="${x+barW/2}" y="${height-7}" text-anchor="middle">${d.label}</text>`;
-  });
-  svg += '</svg>';
-  host.innerHTML = svg;
-}
-
-function aggregate(entries, keyFn) {
-  const map = new Map();
-  for (const e of entries) {
-    const key = keyFn(e) || '(none)';
-    map.set(key, (map.get(key) || 0) + entryDur(e));
-  }
-  return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value);
-}
-
-function populateFilters(entries) {
-  const vectors = [...new Set(entries.map(entryVector).filter(Boolean))].sort();
-  const tags = [...new Set(entries.flatMap(entryTags).filter(Boolean))].sort();
-  const vf = $('vectorFilter'), tf = $('tagFilter');
-  const curV = vf.value, curT = tf.value;
-  vf.innerHTML = '<option value="">all vectors</option>' + vectors.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
-  tf.innerHTML = '<option value="">all tags</option>' + tags.map(t => `<option value="${esc(t)}">#${esc(t)}</option>`).join('');
-  vf.value = curV; tf.value = curT;
-}
-
-function filteredEntries() {
-  const q = $('search').value.trim().toLowerCase();
-  const vector = $('vectorFilter').value;
-  const tag = $('tagFilter').value;
-  return allEntries.filter(e => {
-    if (vector && entryVector(e) !== vector) return false;
-    if (tag && !entryTags(e).includes(tag)) return false;
-    if (q) {
-      const hay = `${e.description || ''} ${entryVector(e)} ${entryTags(e).join(' ')}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-}
-
-function renderKPIs(entries) {
+function renderHistory() {
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const total = entries.reduce((s,e) => s + entryDur(e), 0);
-  const today = entries.filter(e => new Date(e.started_at).getTime() >= startOfDay).reduce((s,e) => s + entryDur(e), 0);
-  const hyper = entries.filter(e => entryTags(e).some(t => t.toLowerCase() === 'hiperfoco')).reduce((s,e) => s + entryDur(e), 0);
-  const working = entries.filter(e => entryTags(e).some(t => t.toLowerCase() === 'working')).reduce((s,e) => s + entryDur(e), 0);
-  const running = entries.find(e => !e.stopped_at);
-  $('kEntries').textContent = entries.length.toLocaleString();
-  $('kTotal').textContent = fmtDur(total);
-  $('kToday').textContent = fmtDur(today);
-  $('kHyper').textContent = fmtDur(hyper);
-  $('kWorking').textContent = fmtDur(working);
-  $('kRunning').textContent = running ? fmtDur(entryDur(running)) : 'none';
-  $('kRunningSub').textContent = running ? (running.description || entryVector(running) || 'running timer') : 'no open timer';
-}
+  const total = allEntries.reduce((sum, e) => sum + entryDur(e), 0);
+  const today = allEntries.filter(e => new Date(e.started_at).getTime() >= startOfDay).reduce((sum, e) => sum + entryDur(e), 0);
+  $('historySummary').textContent = `Today ${fmtDur(today)} · Total ${fmtDur(total)} · ${allEntries.length} entries`;
 
-function renderEntries() {
-  const entries = filteredEntries();
-  $('shownCount').textContent = `· ${entries.length}/${allEntries.length}`;
+  const q = $('search').value.trim().toLowerCase();
+  const entries = allEntries.filter(e => {
+    if (!q) return true;
+    const hay = `${e.description || ''} ${entryVector(e)} ${entryTags(e).join(' ')}`.toLowerCase();
+    return hay.includes(q);
+  });
   $('entriesBody').innerHTML = entries.length ? entries.map(e => {
-    const tags = entryTags(e).map(t => {
-      const cls = t.toLowerCase() === 'hiperfoco' ? 'hiperfoco' : t.toLowerCase() === 'working' ? 'working' : '';
-      return `<span class="pill ${cls}">#${esc(t)}</span>`;
-    }).join(' ');
+    const tags = entryTags(e).map(t => `#${esc(t)}`).join(' ');
     const vector = entryVector(e);
     const running = !e.stopped_at;
     return `<tr>
       <td class="time">${esc(fmtTime(e.started_at))}</td>
-      <td class="time">${running ? '<span class="pill running">running</span>' : esc(fmtTime(e.stopped_at))}</td>
-      <td class="num">${fmtDur(entryDur(e))}</td>
-      <td>${vector ? `<span class="pill vector">${esc(vector)}</span>` : '—'}</td>
+      <td class="num">${running ? '<span class="running">running</span>' : fmtDur(entryDur(e))}</td>
+      <td>${vector ? esc(vector) : '—'}</td>
       <td>${tags || '—'}</td>
       <td class="desc">${esc(e.description || '')}</td>
     </tr>`;
-  }).join('') : '<tr><td colspan="6" class="empty">No time entries found.</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="empty">No entries found.</td></tr>';
 }
 
 function renderAll() {
-  renderKPIs(allEntries);
-  renderDaysChart(allEntries);
-  renderBarList($('vectorsBars'), aggregate(allEntries, entryVector), () => 'var(--bar)');
-  renderBarList($('tagsBars'), aggregate(allEntries, e => entryTags(e).join(' + ')), (r) => {
-    const n = r.name.toLowerCase();
-    if (n.includes('hiperfoco')) return 'var(--warn)';
-    if (n.includes('working')) return 'var(--good)';
-    return 'var(--bar3)';
-  });
-  populateFilters(allEntries);
-  renderEntries();
+  renderHistory();
+  renderSensoryChecklist();
+  renderNowCard();
 }
 
 async function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
+  const versionAtStart = entriesVersion;
   try {
-    const [statusR, entriesR] = await Promise.all([
-      fetch('/api/status', { cache: 'no-store' }),
-      fetch('/api/entries', { cache: 'no-store' }),
-    ]);
-    if (!statusR.ok) throw new Error('status HTTP ' + statusR.status);
-    liveStatus = await statusR.json();
-    renderLive();
-    if (!entriesR.ok) {
-      const err = await entriesR.json().catch(() => ({}));
-      throw new Error(err.error || ('entries HTTP ' + entriesR.status));
+    $('connection').textContent = 'Refreshing…';
+    // Reconcile focus-time pause state with the running OpenTogg timer.
+    await fetch('/api/sensory', { cache: 'no-store' }).catch(() => {});
+    let statusOK = false;
+    try {
+      const statusR = await fetch('/api/status', { cache: 'no-store' });
+      if (!statusR.ok) throw new Error('status HTTP ' + statusR.status);
+      liveStatus = await statusR.json();
+      renderLive();
+      statusOK = true;
+    } catch (err) {
+      $('connection').textContent = 'Offline — retrying';
+      $('connection').style.color = 'var(--bad)';
+      return;
     }
-    const data = await entriesR.json();
-    allEntries = data.entries || [];
+    try {
+      const entriesR = await fetch('/api/entries', { cache: 'no-store' });
+      if (!entriesR.ok) {
+        const err = await entriesR.json().catch(() => ({}));
+        throw new Error(err.error || ('entries HTTP ' + entriesR.status));
+      }
+      const data = await entriesR.json();
+      // A checkbox toggle happened while this slow list request was in flight;
+      // keep the fresher optimistic state instead of overwriting it.
+      if (versionAtStart === entriesVersion) {
+        allEntries = data.entries || [];
+        $('historyMessage').textContent = '';
+        $('historyMessage').className = 'hint';
+      }
+    } catch (err) {
+      if (versionAtStart === entriesVersion) {
+        allEntries = [];
+        $('historyMessage').textContent = 'OpenTogg unavailable: ' + err.message;
+        $('historyMessage').className = 'hint err';
+      }
+    }
     renderAll();
-    $('updated').textContent = 'updated ' + new Date().toLocaleTimeString();
-    $('fatal').style.display = 'none';
-    $('liveDot').className = 'dot on';
-    $('liveText').textContent = 'live';
-  } catch (err) {
-    $('fatal').style.display = 'block';
-    $('fatal').textContent = err.message;
-    $('liveDot').className = 'dot';
-    $('liveText').textContent = 'offline';
+    if (statusOK) {
+      $('connection').style.color = '';
+      $('connection').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    }
+  } finally {
+    loadInFlight = false;
   }
 }
 
-$('refresh').addEventListener('click', load);
-$('refresh2').addEventListener('click', load);
-$('search').addEventListener('input', renderEntries);
-$('vectorFilter').addEventListener('change', renderEntries);
-$('tagFilter').addEventListener('change', renderEntries);
+let socket = null;
+let socketRetry = 0;
+let socketOpened = false;
+
+function handleSocketMessage(msg) {
+  if (!msg || !msg.type) return;
+  if (msg.type === 'status') {
+    liveStatus = msg.status || {};
+    renderNowCard();
+    $('connection').style.color = '';
+    $('connection').textContent = 'Live · ' + new Date().toLocaleTimeString();
+    return;
+  }
+  if (msg.type === 'entries') {
+    if (msg.error) {
+      if (Array.isArray(msg.entries)) {
+        allEntries = msg.entries;
+      }
+      $('historyMessage').textContent = 'OpenTogg unavailable: ' + msg.error;
+      $('historyMessage').className = 'hint err';
+    } else {
+      allEntries = msg.entries || [];
+      entriesVersion++;
+      $('historyMessage').textContent = '';
+      $('historyMessage').className = 'hint';
+    }
+    renderAll();
+    return;
+  }
+  if (msg.type === 'sensory') {
+    if (msg.running) applyStartedSensoryEntry(msg.item, msg.entry);
+    else applyStoppedSensoryEntry(msg.item, msg.stopped_at);
+    entriesVersion++;
+    renderAll();
+  }
+}
+
+function connectWebSocket() {
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  try {
+    socket = new WebSocket(proto + location.host + '/ws');
+  } catch (err) {
+    $('connection').textContent = 'Reconnecting…';
+    scheduleSocketRetry();
+    return;
+  }
+  socket.onopen = () => {
+    socketRetry = 0;
+    socketOpened = true;
+    $('connection').style.color = '';
+    $('connection').textContent = 'Live';
+  };
+  socket.onmessage = (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    handleSocketMessage(msg);
+  };
+  socket.onerror = () => {
+    try { socket.close(); } catch {}
+  };
+  socket.onclose = () => {
+    $('connection').style.color = 'var(--bad)';
+    $('connection').textContent = 'Reconnecting…';
+    if (!socketOpened) load();
+    scheduleSocketRetry();
+  };
+}
+
+function scheduleSocketRetry() {
+  socketRetry++;
+  const delay = Math.min(5000, 800 * socketRetry);
+  setTimeout(connectWebSocket, delay);
+}
+
+$('refresh').addEventListener('click', () => {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    $('connection').textContent = 'Refreshing…';
+    socket.send(JSON.stringify({ type: 'refresh' }));
+  } else {
+    load();
+  }
+});
+$('search').addEventListener('input', renderHistory);
 renderSensoryChecklist();
-setInterval(() => { if ($('auto').checked) load(); }, 10000);
-load();
+setInterval(() => {
+  renderSensoryStatus();
+  if (activeSensoryEntry()) renderNowCard();
+}, 1000);
+connectWebSocket();
 </script>
 </body>
 </html>

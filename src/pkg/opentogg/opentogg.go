@@ -242,6 +242,84 @@ func (c *Client) RegisterMoment(ctx context.Context, m Moment) error {
 	return c.importMoment(ctx, m)
 }
 
+// CurrentTimer returns the running OpenTogg time entry, or nil when no timer
+// is active.
+func (c *Client) CurrentTimer(ctx context.Context) (*TimeEntry, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	var resp struct {
+		Running bool       `json:"running"`
+		Data    *TimeEntry `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, "/time-entries/current", nil, &resp); err != nil {
+		return nil, err
+	}
+	if !resp.Running || resp.Data == nil {
+		return nil, nil
+	}
+	return resp.Data, nil
+}
+
+// StartTimer starts a new OpenTogg timer. OpenTogg stops any currently
+// running timer when a new one is created.
+func (c *Client) StartTimer(ctx context.Context, description string, tags []string) (*TimeEntry, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	vectorID, _, ensured, err := c.ensureClassification(ctx, tags)
+	if err != nil {
+		return nil, err
+	}
+	var created struct {
+		Data TimeEntry `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodPost, "/time-entries", map[string]any{
+		"description": description,
+		"vector_id":   vectorID,
+	}, &created); err != nil {
+		return nil, err
+	}
+	if created.Data.ExternalID == "" {
+		return nil, errors.New("opentogg start timer: empty external_id")
+	}
+	if len(ensured) == 0 {
+		return &created.Data, nil
+	}
+	tagIDs := make([]string, 0, len(ensured))
+	for _, tag := range ensured {
+		tagIDs = append(tagIDs, tag.externalID)
+	}
+	// The start endpoint only accepts description/vector, so attach tags with a
+	// follow-up update. stopped_at is intentionally omitted to keep the timer
+	// running.
+	var updated struct {
+		Data TimeEntry `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodPut, "/time-entries/"+created.Data.ExternalID, map[string]any{
+		"description": description,
+		"vector_id":   vectorID,
+		"tag_ids":     tagIDs,
+	}, &updated); err != nil {
+		// The timer is already running; missing tags should not turn a started
+		// timer into an error in the panel.
+		log.Printf("OpenTogg timer tag update failed for %s: %v", created.Data.ExternalID, err)
+		return &created.Data, nil
+	}
+	if updated.Data.ExternalID != "" {
+		return &updated.Data, nil
+	}
+	return &created.Data, nil
+}
+
+// StopTimer stops the currently running OpenTogg timer.
+func (c *Client) StopTimer(ctx context.Context) error {
+	if !c.Enabled() {
+		return ErrDisabled
+	}
+	return c.doJSON(ctx, http.MethodPatch, "/time-entries/current/stop", nil, nil)
+}
+
 func (c *Client) normalizeMoment(m Moment) Moment {
 	if m.Level == "" {
 		m.Level = "hyperfocus"

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"focus-helper/src/pkg/actions"
 	"focus-helper/src/pkg/opentogg"
 	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
@@ -53,7 +54,9 @@ func NewHandler(appState *state.AppState) http.Handler {
 }
 
 func NewHandlerWithClient(appState *state.AppState, client *opentogg.Client) http.Handler {
+	hub := newPanelHub(appState, client)
 	mux := http.NewServeMux()
+	mux.Handle("/ws", hub.Handler())
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" && r.URL.Path != "/panel" {
 			http.NotFound(w, r)
@@ -93,22 +96,59 @@ func NewHandlerWithClient(appState *state.AppState, client *opentogg.Client) htt
 		handleExport(w, r, client)
 	})
 	mux.HandleFunc("/api/sensory", func(w http.ResponseWriter, r *http.Request) {
-		handleSensoryCheck(w, r, client)
+		handleSensoryCheck(w, r, client, appState, hub)
 	})
 	return mux
+}
+
+const sensoryDescriptionPrefix = "Body & sensory check: "
+
+func sensoryItem(description string) string {
+	if !strings.HasPrefix(description, sensoryDescriptionPrefix) {
+		return ""
+	}
+	return strings.TrimSpace(strings.TrimPrefix(description, sensoryDescriptionPrefix))
 }
 
 type sensoryRequest struct {
 	Item string `json:"item"`
 }
 
-func handleSensoryCheck(w http.ResponseWriter, r *http.Request, client *opentogg.Client) {
-	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "POST required"})
+func sensoryPauseStart(at time.Time) time.Time {
+	now := time.Now()
+	if at.IsZero() || at.After(now) {
+		return now
+	}
+	return at
+}
+
+func handleSensoryCheck(w http.ResponseWriter, r *http.Request, client *opentogg.Client, appState *state.AppState, hub *panelHub) {
+	if r.Method != http.MethodPost && r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "GET or POST required"})
 		return
 	}
 	if client == nil || !client.Enabled() {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "OpenTogg is not configured"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	if r.Method == http.MethodGet {
+		entry, err := client.CurrentTimer(ctx)
+		if err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			return
+		}
+		item := syncSensoryPause(entry, appState)
+		var runningEntry *opentogg.TimeEntry
+		if item != "" {
+			runningEntry = entry
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"running": item != "",
+			"item":    item,
+			"entry":   runningEntry,
+		})
 		return
 	}
 	var req sensoryRequest
@@ -121,23 +161,49 @@ func handleSensoryCheck(w http.ResponseWriter, r *http.Request, client *opentogg
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "item is required"})
 		return
 	}
-	now := time.Now()
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-	defer cancel()
-	err := client.RegisterMoment(ctx, opentogg.Moment{
-		ID:          opentogg.ActivityID(now, "sensory:"+item),
-		Description: "Body & sensory check: " + item,
-		Subject:     "Body & sensory",
-		Level:       "sensory",
-		StartedAt:   now.Add(-time.Minute),
-		EndedAt:     now,
-		Tags:        []string{"Relax"},
-	})
+	description := sensoryDescriptionPrefix + item
+	current, err := client.CurrentTimer(ctx)
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "item": item, "registered_at": now})
+	if current != nil && current.Description == description {
+		if err := client.StopTimer(ctx); err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+			return
+		}
+		stoppedAt := time.Now()
+		if appState != nil {
+			appState.StopSensoryPause(stoppedAt)
+		}
+		if hub != nil {
+			hub.bumpVersion()
+			hub.broadcast(map[string]any{"type": "sensory", "running": false, "item": item, "stopped_at": stoppedAt})
+			hub.broadcastStatus()
+			hub.requestEntriesRefresh()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": false, "item": item, "stopped_at": stoppedAt})
+		return
+	}
+	entry, err := client.StartTimer(ctx, description, []string{opentogg.TagRelax})
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	if appState != nil {
+		if current == nil || sensoryItem(current.Description) == "" {
+			appState.StopSensoryPause(time.Now())
+		}
+		appState.StartSensoryPause(sensoryPauseStart(entry.StartedAt))
+		actions.StopCurrentActions()
+	}
+	if hub != nil {
+		hub.bumpVersion()
+		hub.broadcast(map[string]any{"type": "sensory", "running": true, "item": item, "entry": entry})
+		hub.broadcastStatus()
+		hub.requestEntriesRefresh()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "running": true, "item": item, "entry": entry})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

@@ -381,6 +381,10 @@ drain:
 // ExecuteSequence queues an alert sequence and returns when it has played
 // (or was dropped by a STOP). Sequences run one after another.
 func ExecuteSequence(actions []models.ActionConfig) {
+	if currentAppState != nil && currentAppState.SensoryPauseActive() {
+		log.Println("Body & sensory check active, skipping alert sequence.")
+		return
+	}
 	startOnce.Do(func() { go worker() })
 	j := job{actions: actions, done: make(chan struct{})}
 	mu.Lock()
@@ -435,6 +439,10 @@ func runSequence(actions []models.ActionConfig) {
 			log.Println("Action sequence cancelled.")
 			return
 		default:
+		}
+		if currentAppState != nil && currentAppState.SensoryPauseActive() {
+			log.Println("Body & sensory check active, stopping alert sequence.")
+			return
 		}
 		if !action.IsEnabled() {
 			log.Printf("Action %d/%d disabled, skipping", i+1, len(actions))

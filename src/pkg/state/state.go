@@ -41,6 +41,8 @@ type AppState struct {
 	passiveSince       time.Time
 	passiveElapsed     time.Duration
 	passiveUsageWeight float64
+	sensoryPausedSince time.Time
+	sensoryElapsed     time.Duration
 
 	subjectMu      sync.RWMutex
 	currentSubject string
@@ -190,7 +192,50 @@ func (appState *AppState) StartUsage(at time.Time) {
 	appState.ContinuousUsageStartTime = at
 	appState.passiveSince = time.Time{}
 	appState.passiveElapsed = 0
+	appState.sensoryElapsed = 0
+	if !appState.sensoryPausedSince.IsZero() {
+		appState.sensoryPausedSince = at
+	}
 	appState.usageMu.Unlock()
+}
+
+// StartSensoryPause excludes time spent on an active body & sensory check
+// timer from the continuous usage clock. Calling it again while already paused
+// keeps the original pause start so switching sensory items stays continuous.
+func (appState *AppState) StartSensoryPause(at time.Time) {
+	if at.IsZero() {
+		at = time.Now()
+	}
+	appState.usageMu.Lock()
+	defer appState.usageMu.Unlock()
+	if !appState.sensoryPausedSince.IsZero() {
+		return
+	}
+	appState.sensoryPausedSince = at
+}
+
+// StopSensoryPause ends an active body & sensory check pause and records the
+// paused duration so it remains excluded from future usage calculations.
+func (appState *AppState) StopSensoryPause(at time.Time) {
+	if at.IsZero() {
+		at = time.Now()
+	}
+	appState.usageMu.Lock()
+	defer appState.usageMu.Unlock()
+	if appState.sensoryPausedSince.IsZero() {
+		return
+	}
+	if at.After(appState.sensoryPausedSince) {
+		appState.sensoryElapsed += at.Sub(appState.sensoryPausedSince)
+	}
+	appState.sensoryPausedSince = time.Time{}
+}
+
+// SensoryPauseActive reports whether a sensory check pause is currently open.
+func (appState *AppState) SensoryPauseActive() bool {
+	appState.usageMu.RLock()
+	defer appState.usageMu.RUnlock()
+	return !appState.sensoryPausedSince.IsZero()
 }
 
 // ResumeUsage restores a usage clock after a restart and treats now as a
@@ -248,7 +293,18 @@ func (appState *AppState) UsageDurationAt(now time.Time) time.Duration {
 	if passive > total {
 		passive = total
 	}
-	return total - passive + time.Duration(float64(passive)*appState.passiveUsageWeight)
+	usage := total - passive + time.Duration(float64(passive)*appState.passiveUsageWeight)
+	sensory := appState.sensoryElapsed
+	if !appState.sensoryPausedSince.IsZero() && now.After(appState.sensoryPausedSince) {
+		sensory += now.Sub(appState.sensoryPausedSince)
+	}
+	if sensory > 0 {
+		usage -= sensory
+		if usage < 0 {
+			usage = 0
+		}
+	}
+	return usage
 }
 
 func (appState *AppState) SetSubject(subject string) {

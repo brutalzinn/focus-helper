@@ -29,6 +29,9 @@ func (hd *HyperfocusDetector) ShouldWarnHyperfocusEntry(usageDuration time.Durat
 	if hd.entryWarned || hd.appState == nil || hd.appState.AppConfig == nil {
 		return false
 	}
+	if hd.appState.SensoryPauseActive() {
+		return false
+	}
 	minDuration := hd.appState.AppConfig.HyperfocusMinDuration.Duration
 	if minDuration <= 0 || usageDuration < minDuration {
 		return false
@@ -40,6 +43,9 @@ func (hd *HyperfocusDetector) ShouldWarnHyperfocusEntry(usageDuration time.Durat
 func (hd *HyperfocusDetector) CheckHyperfocus(alertIndex int, usageDuration time.Duration) {
 	log.Printf("Checking hyperfocus... %s", time.Now())
 	if alertIndex == -1 {
+		return
+	}
+	if hd.appState != nil && hd.appState.SensoryPauseActive() {
 		return
 	}
 

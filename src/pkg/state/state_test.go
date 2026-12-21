@@ -60,6 +60,38 @@ func TestHumanActivityClosesPassiveStretch(t *testing.T) {
 	}
 }
 
+func TestUsageDurationExcludesSensoryCheckPause(t *testing.T) {
+	st := NewAppState(AppStateDependencies{AppConfig: &models.Config{}})
+	now := time.Now()
+	start := now.Add(-10 * time.Minute)
+	st.StartUsage(start)
+	st.StartSensoryPause(start.Add(2 * time.Minute))
+	st.StopSensoryPause(start.Add(5 * time.Minute))
+
+	if got := st.UsageDurationAt(now); got != 7*time.Minute {
+		t.Errorf("usage = %v, want 7m", got)
+	}
+}
+
+func TestUsageDurationFrozenWhileSensoryCheckActive(t *testing.T) {
+	st := NewAppState(AppStateDependencies{AppConfig: &models.Config{}})
+	now := time.Now()
+	start := now.Add(-10 * time.Minute)
+	st.StartUsage(start)
+	st.StartSensoryPause(start.Add(4 * time.Minute))
+
+	if got := st.UsageDurationAt(now); got != 4*time.Minute {
+		t.Errorf("usage while paused = %v, want 4m", got)
+	}
+	if !st.SensoryPauseActive() {
+		t.Error("SensoryPauseActive = false, want true")
+	}
+	st.StopSensoryPause(now)
+	if st.SensoryPauseActive() {
+		t.Error("SensoryPauseActive = true after stop, want false")
+	}
+}
+
 func TestSubjectsAreCountedSeparately(t *testing.T) {
 	st := NewAppState(AppStateDependencies{AppConfig: &models.Config{}})
 	st.RecordSubject("Programming", false)
