@@ -19,6 +19,7 @@ const (
 	ActionSpeak        ActionType = "SPEAK_VOICE"
 	ActionWebHook      ActionType = "WEBHOOK"
 	ActionRChatWebhook ActionType = "RCHAT_WEBHOOK"
+	ActionRChatWakeup  ActionType = "RCHAT_WAKEUP"
 	ActionMagiDecision ActionType = "MAGI_DECIDE"
 )
 
@@ -44,6 +45,15 @@ type ActionConfig struct {
 	Timeout      Duration          `json:"timeout,omitempty"`
 	Retries      int               `json:"retries,omitempty"`
 	RetryBackoff Duration          `json:"retry_backoff,omitempty"`
+
+	// RChat wakeup options (RCHAT_WAKEUP): url = RChat base
+	// (https://chatme.rchat.tech), headers carry the Bearer token, channel_id +
+	// source_name select the custom conversation, target is the @agent category
+	// (or user) appended to the /wakeup command, metadata goes on the message.
+	ChannelID  string            `json:"channel_id,omitempty"`
+	SourceName string            `json:"source_name,omitempty"`
+	Target     string            `json:"target,omitempty"`
+	Metadata   map[string]string `json:"metadata,omitempty"`
 }
 
 // IsEnabled reports whether the action should run. Missing enabled means true.
