@@ -188,19 +188,23 @@
                         {
                             "actions": [
                                 {
-                                    "type": "RCHAT_WEBHOOK",
+                                    "type": "RCHAT_WAKEUP",
                                     "enabled": "${FOCUSHELPER_RCHAT_ENABLED:false}",
-                                    "url": "${FOCUSHELPER_RCHAT_WEBHOOK_URL:}",
+                                    "url": "${FOCUSHELPER_RCHAT_URL:https://chatme.rchat.tech}",
                                     "headers": {
                                         "Authorization": "Bearer ${FOCUSHELPER_RCHAT_TOKEN:}"
                                     },
-                                    "timeout": "${FOCUSHELPER_RCHAT_TIMEOUT:3s}",
-                                    "retries": "${FOCUSHELPER_RCHAT_RETRIES:1}",
-                                    "retry_backoff": "${FOCUSHELPER_RCHAT_RETRY_BACKOFF:1s}",
-                                    "body": {
-                                        "tenant": "${FOCUSHELPER_RCHAT_TENANT:personal}",
-                                        "message": "Escalation: %username% is still in hyperfocus after %activity_duration% on %subject%."
-                                    }
+                                    "channel_id": "${FOCUSHELPER_RCHAT_CHANNEL:}",
+                                    "source_name": "${FOCUSHELPER_RCHAT_SOURCE:focus-helper}",
+                                    "target": "${FOCUSHELPER_RCHAT_TARGET:}",
+                                    "text": "Hiperfocus alert: %username% is still in hyperfocus after %activity_duration% on %subject%. Take a break now.",
+                                    "metadata": {
+                                        "source": "focus-helper",
+                                        "event": "hyperfocus",
+                                        "level": "%level%",
+                                        "subject": "%subject%"
+                                    },
+                                    "timeout": "${FOCUSHELPER_RCHAT_TIMEOUT:5s}"
                                 }
                             ]
                         },

@@ -167,19 +167,23 @@
                         {
                             "actions": [
                                 {
-                                    "type": "RCHAT_WEBHOOK",
+                                    "type": "RCHAT_WAKEUP",
                                     "enabled": "${FOCUSHELPER_RCHAT_ENABLED:false}",
-                                    "url": "${FOCUSHELPER_RCHAT_WEBHOOK_URL:}",
+                                    "url": "${FOCUSHELPER_RCHAT_URL:https://chatme.rchat.tech}",
                                     "headers": {
                                         "Authorization": "Bearer ${FOCUSHELPER_RCHAT_TOKEN:}"
                                     },
-                                    "timeout": "3s",
-                                    "retries": 1,
-                                    "retry_backoff": "1s",
-                                    "body": {
-                                        "tenant": "${FOCUSHELPER_RCHAT_TENANT:personal}",
-                                        "message": "Debug escalation: %username% is still in hyperfocus after %activity_duration% on %subject%."
-                                    }
+                                    "channel_id": "${FOCUSHELPER_RCHAT_CHANNEL:}",
+                                    "source_name": "${FOCUSHELPER_RCHAT_SOURCE:focus-helper}",
+                                    "target": "${FOCUSHELPER_RCHAT_TARGET:}",
+                                    "text": "Debug hiperfocus alert: %username% is still in hyperfocus after %activity_duration% on %subject%.",
+                                    "metadata": {
+                                        "source": "focus-helper",
+                                        "event": "hyperfocus",
+                                        "level": "%level%",
+                                        "subject": "%subject%"
+                                    },
+                                    "timeout": "3s"
                                 }
                             ]
                         }
