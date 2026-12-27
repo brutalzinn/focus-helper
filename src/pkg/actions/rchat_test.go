@@ -12,6 +12,8 @@ import (
 
 func TestRChatWakeupActionPostsCustomMessage(t *testing.T) {
 	st := webhookState(t)
+	// The daemon registers this handler in main.go; webhookState has none.
+	st.VarProcessor.RegisterHandler("subject", func(...string) string { return "Claude: focus-helper" })
 	Init(st)
 
 	type hit struct {
