@@ -108,6 +108,8 @@ func executeAction(action models.ActionConfig) error {
 		return executeYouTubeAudio(ctx, action)
 	case models.ActionWebHook, models.ActionRChatWebhook:
 		return executeWebHook(ctx, action)
+	case models.ActionRChatWakeup:
+		return executeRChatWakeup(action)
 	case models.ActionMagiDecision:
 		return executeMagiDecision(ctx, action)
 	default:
