@@ -19,6 +19,7 @@ import (
 	"focus-helper/src/pkg/opentogg"
 	"focus-helper/src/pkg/panel"
 	"focus-helper/src/pkg/plugins"
+	"focus-helper/src/pkg/rchat/plugin"
 	"focus-helper/src/pkg/speech"
 	"focus-helper/src/pkg/state"
 	"focus-helper/src/pkg/utils"
@@ -159,6 +160,27 @@ func initComponents(ctx context.Context, wg *sync.WaitGroup, appConfig *models.C
 			status.Window.DistinctContexts, status.Window.FatigueMultiplier,
 		)
 	})
+
+	// The RChat agent plugin is optional: without its env vars nothing starts.
+	if cfg, ok := plugin.FromEnv(); ok {
+		conn, err := plugin.LoadConnection(cfg.StorePath)
+		if err != nil {
+			log.Printf("[RChat] cannot read %s: %v", cfg.StorePath, err)
+		}
+		rp := plugin.New(cfg, conn)
+		rp.OnConfirmed = func(c plugin.Confirmation) {
+			capacitySvc.AckCooldown("rchat", "wakeup.confirmed "+c.ID+" by "+c.UserName)
+		}
+		actions.SetRChatPlugin(rp)
+		go func() {
+			if err := rp.Serve(ctx, plugin.Addr()); err != nil {
+				log.Printf("[RChat] plugin server: %v", err)
+			}
+		}()
+		if conn == nil {
+			log.Printf("[RChat] plugin not connected; open %s", rp.ConnectURL())
+		}
+	}
 
 	var mcpServer *mcp.MCPServer
 	if appConfig.MCPServerEnabled {
