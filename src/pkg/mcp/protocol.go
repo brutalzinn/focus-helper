@@ -88,6 +88,7 @@ func actionArraySchema() map[string]any {
 				"conversation_id": str,
 				"target":          str,
 				"metadata":        map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}},
+				"request":         map[string]any{"type": "object"},
 				"timeout":         str,
 				"retries":         num,
 				"retry_backoff":   str,
