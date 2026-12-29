@@ -1,5 +1,5 @@
 // Package rchat posts /wakeup alerts through RChat's custom-message route
-// (POST /api/custom/messages) using a personal access token.
+// (POST /api/custom/messages) using a Bearer token (the plugin agent's).
 package rchat
 
 import (
@@ -34,7 +34,7 @@ type WakeupResult struct {
 	ConversationCreated bool
 }
 
-// Client calls RChat with a personal access token (Bearer).
+// Client calls RChat with a Bearer token.
 type Client struct {
 	BaseURL string // https://chatme.rchat.tech
 	Token   string

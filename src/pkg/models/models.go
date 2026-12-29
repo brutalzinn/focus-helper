@@ -46,10 +46,10 @@ type ActionConfig struct {
 	Retries      int               `json:"retries,omitempty"`
 	RetryBackoff Duration          `json:"retry_backoff,omitempty"`
 
-	// RChat wakeup options (RCHAT_WAKEUP): url = RChat base
-	// (https://chatme.rchat.tech), headers carry the Bearer token, channel_id +
-	// source_name select the custom conversation, target is the @agent category
-	// (or user) appended to the /wakeup command, metadata goes on the message.
+	// RChat wakeup options (RCHAT_WAKEUP): the RChat URL and token come from the
+	// OAuth plugin connection (src/pkg/rchat/plugin), channel_id + source_name
+	// select the custom conversation, target is the @agent category (or user)
+	// appended to the /wakeup command, metadata goes on the message.
 	ChannelID  string            `json:"channel_id,omitempty"`
 	SourceName string            `json:"source_name,omitempty"`
 	Target     string            `json:"target,omitempty"`

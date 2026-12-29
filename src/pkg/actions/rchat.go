@@ -5,14 +5,28 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"focus-helper/src/pkg/models"
 	"focus-helper/src/pkg/rchat"
+	"focus-helper/src/pkg/rchat/plugin"
 )
 
 var rchatHTTPTimeout = rchat.DefaultHTTPTimeout
 
-// executeRChatWakeup sends one /wakeup alert through RChat's
+// RChatPlugin is the connected RChat agent plugin (src/pkg/rchat/plugin.Plugin).
+type RChatPlugin interface {
+	Connected() *plugin.Connection
+	RememberWakeup(conversationID string, at time.Time)
+	ConnectURL() string
+}
+
+var rchatPlugin RChatPlugin
+
+// SetRChatPlugin wires the plugin (main.go). nil disables RCHAT_WAKEUP.
+func SetRChatPlugin(p RChatPlugin) { rchatPlugin = p }
+
+// executeRChatWakeup sends one /wakeup alert as the RChat plugin agent through
 // POST /api/custom/messages: channel_id + source_name select the conversation
 // and target is the @agent category (or user) woken with the alert.
 func executeRChatWakeup(action models.ActionConfig) error {
@@ -20,12 +34,19 @@ func executeRChatWakeup(action models.ActionConfig) error {
 		log.Printf("RChat wakeup action disabled, skipping.")
 		return nil
 	}
-	baseURL := strings.TrimSpace(processText(action.URL))
+	if rchatPlugin == nil {
+		log.Printf("RChat plugin not configured (FOCUSHELPER_RCHAT_OAUTH_CLIENT_ID), skipping.")
+		return nil
+	}
+	conn := rchatPlugin.Connected()
+	if conn == nil {
+		log.Printf("RChat plugin not connected; connect at %s, skipping.", rchatPlugin.ConnectURL())
+		return nil
+	}
 	channelID := strings.TrimSpace(action.ChannelID)
-	token := bearerToken(action.Headers)
 	target := strings.TrimSpace(processText(action.Target))
-	if baseURL == "" || channelID == "" || token == "" || target == "" {
-		log.Printf("RChat wakeup action not configured (url, channel_id, token or target missing), skipping.")
+	if channelID == "" || target == "" {
+		log.Printf("RChat wakeup action not configured (channel_id or target missing), skipping.")
 		return nil
 	}
 	text := strings.TrimSpace(processText(action.Text))
@@ -42,8 +63,8 @@ func executeRChatWakeup(action models.ActionConfig) error {
 		timeout = rchatHTTPTimeout
 	}
 	client := &rchat.Client{
-		BaseURL: baseURL,
-		Token:   token,
+		BaseURL: conn.URL,
+		Token:   conn.Token,
 		HTTP:    &http.Client{Timeout: timeout},
 	}
 
@@ -60,20 +81,7 @@ func executeRChatWakeup(action models.ActionConfig) error {
 		log.Printf("RChat wakeup failed: %v", err)
 		return err
 	}
+	rchatPlugin.RememberWakeup(result.ConversationID, time.Now())
 	log.Printf("RChat wakeup sent: conversation %s message %s", result.ConversationID, result.MessageID)
 	return nil
-}
-
-func bearerToken(headers map[string]string) string {
-	for key, value := range headers {
-		if !strings.EqualFold(key, "Authorization") {
-			continue
-		}
-		value = strings.TrimSpace(processText(value))
-		if len(value) > 7 && strings.EqualFold(value[:7], "bearer ") {
-			return strings.TrimSpace(value[7:])
-		}
-		return value
-	}
-	return ""
 }
