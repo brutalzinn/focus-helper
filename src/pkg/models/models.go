@@ -56,6 +56,11 @@ type ActionConfig struct {
 	ConversationID string            `json:"conversation_id,omitempty"`
 	Target         string            `json:"target,omitempty"`
 	Metadata       map[string]string `json:"metadata,omitempty"`
+
+	// Request is the exact RChat POST /api/custom/messages body (RCHAT_WAKEUP).
+	// When set it replaces the RChat fields above: %vars% are expanded in its
+	// string values and content gets a /wakeup prefix unless it starts with "/".
+	Request map[string]any `json:"request,omitempty"`
 }
 
 // IsEnabled reports whether the action should run. Missing enabled means true.

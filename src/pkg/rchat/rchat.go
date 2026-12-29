@@ -16,6 +16,7 @@ import (
 const (
 	DefaultHTTPTimeout = 5 * time.Second
 	maxResponseLog     = 512
+	maxResponseBytes   = 4 << 20 // a tags reply lists one entry per conversation
 )
 
 // WakeupRequest is one /wakeup alert for POST /api/custom/messages. It goes to
@@ -34,6 +35,7 @@ type WakeupResult struct {
 	ConversationID      string
 	MessageID           string
 	ConversationCreated bool
+	ConversationIDs     []string // every conversation posted to; several when sent by tags
 }
 
 // Client calls RChat with a Bearer token.
@@ -77,13 +79,19 @@ func (c *Client) SendWakeup(ctx context.Context, req WakeupRequest) (WakeupResul
 	if len(req.Metadata) > 0 {
 		payload["metadata"] = req.Metadata
 	}
-	body, err := json.Marshal(payload)
+	return c.SendMessage(ctx, payload)
+}
+
+// SendMessage posts body as is to POST /api/custom/messages and decodes the 201
+// response.
+func (c *Client) SendMessage(ctx context.Context, body map[string]any) (WakeupResult, error) {
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return WakeupResult{}, fmt.Errorf("rchat: marshal request: %w", err)
 	}
 
 	url := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/") + "/api/custom/messages"
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
 	if err != nil {
 		return WakeupResult{}, fmt.Errorf("rchat: build request: %w", err)
 	}
@@ -99,7 +107,7 @@ func (c *Client) SendWakeup(ctx context.Context, req WakeupRequest) (WakeupResul
 		return WakeupResult{}, fmt.Errorf("rchat: POST /api/custom/messages: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return WakeupResult{}, fmt.Errorf("rchat: POST /api/custom/messages returned %s: %s", resp.Status, truncate(raw, maxResponseLog))
 	}
@@ -109,16 +117,28 @@ func (c *Client) SendWakeup(ctx context.Context, req WakeupRequest) (WakeupResul
 			ConversationID      string `json:"conversation_id"`
 			MessageID           string `json:"message_id"`
 			ConversationCreated bool   `json:"conversation_created"`
+			Messages            []struct {
+				ConversationID string `json:"conversation_id"`
+			} `json:"messages"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(raw, &decoded); err != nil {
 		return WakeupResult{}, fmt.Errorf("rchat: decode response: %w", err)
 	}
-	return WakeupResult{
+	result := WakeupResult{
 		ConversationID:      decoded.Data.ConversationID,
 		MessageID:           decoded.Data.MessageID,
 		ConversationCreated: decoded.Data.ConversationCreated,
-	}, nil
+	}
+	if result.ConversationID != "" {
+		result.ConversationIDs = append(result.ConversationIDs, result.ConversationID)
+	}
+	for _, message := range decoded.Data.Messages {
+		if message.ConversationID != "" {
+			result.ConversationIDs = append(result.ConversationIDs, message.ConversationID)
+		}
+	}
+	return result, nil
 }
 
 func truncate(b []byte, n int) string {
