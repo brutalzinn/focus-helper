@@ -18,7 +18,10 @@ confirming one on your device acknowledges the alert. The plugin is optional: wi
    ```
 
    The client name sets the agent, `focushelper@<company>`.
-2. Export the `FOCUSHELPER_RCHAT_*` variables. Never commit the client secret.
+2. Put the `FOCUSHELPER_RCHAT_*` values in `~/Library/Application Support/focushelper/focushelper.env`, one `KEY=VALUE`
+   per line, `chmod 600`. `make install-macos` creates a commented template on first run and never overwrites the file.
+   Then run `make install-macos` or a commandme `update` to load it into the service. `FOCUSHELPER_*` variables in the
+   shell override the file for that install. Never commit the client secret.
 
    | Variable | Value |
    |---|---|

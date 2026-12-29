@@ -5,6 +5,7 @@
 #
 #   app      ~/Library/Application Support/focushelper/app      (binaries, sherpa libs, hook)
 #   config   ~/Library/Application Support/focushelper          (profiles, db, assets, models)
+#   env      ~/Library/Application Support/focushelper/focushelper.env  (FOCUSHELPER_* for the service, never overwritten)
 #   logs     ~/Library/Logs/focushelper
 #   service  ~/Library/LaunchAgents/com.focushelper.app.plist   (starts at login, restarts on crash)
 set -eu
@@ -15,7 +16,10 @@ app="$cfg/app"
 logs="$HOME/Library/Logs/focushelper"
 label=com.focushelper.app
 plist="$HOME/Library/LaunchAgents/$label.plist"
+envfile="$cfg/focushelper.env"
 uid=$(id -u)
+
+. "$repo/scripts/launchd-env.sh"
 
 say() { printf '==> %s\n' "$*"; }
 
@@ -116,18 +120,11 @@ cat > "$plist" <<EOF
 EOF
 plutil -lint "$plist" >/dev/null
 
-# Carry FOCUSHELPER_* variables from the invoking shell into launchd, so a
-# webhook URL/token can stay out of profiles.json. The plist is chmod 600
-# because it may contain that token.
-set_plist_env() {
-	if plutil -replace "EnvironmentVariables.$1" -string "$2" "$plist" 2>/dev/null; then
-		return
-	fi
-	plutil -insert "EnvironmentVariables.$1" -string "$2" "$plist"
-}
-for name in $(env | sed -n 's/^\(FOCUSHELPER_[A-Za-z0-9_]*\)=.*/\1/p'); do
-	set_plist_env "$name" "$(printenv "$name")"
-done
+# Carry FOCUSHELPER_* variables from focushelper.env and then the invoking shell
+# (shell wins) into launchd, so a webhook URL/token can stay out of
+# profiles.json. The plist is chmod 600 because it may contain that token.
+focushelper_ensure_env_file "$envfile"
+focushelper_write_launchd_env "$envfile" "$plist"
 chmod 600 "$plist"
 
 launchctl bootstrap "gui/$uid" "$plist"
