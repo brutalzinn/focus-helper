@@ -1,0 +1,52 @@
+package plugin
+
+import (
+	"encoding/json"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// Config comes from FOCUSHELPER_RCHAT_* (see FromEnv).
+type Config struct {
+	Domain       string // RChat login domain, e.g. chatme.rchat.tech
+	ClientID     string
+	ClientSecret string
+	RedirectURI  string // https://<plugin origin>/oauth/callback
+	WebhookURL   string // https://<plugin origin>/webhook
+	StorePath    string // rchat-connection.json
+	HTTPClient   *http.Client
+}
+
+// Plugin is the RChat agent plugin. OnConfirmed is called once per accepted
+// wakeup.confirmed (focus-helper wires capacity AckCooldown to it).
+type Plugin struct {
+	cfg         Config
+	OnConfirmed func(Confirmation)
+	now         func() time.Time
+
+	mu      sync.Mutex
+	conn    *Connection
+	pending map[string]time.Time
+	seen    map[string]time.Time
+	states  map[string]string
+	jwks    *jwksStore
+}
+
+func New(cfg Config, conn *Connection) *Plugin {
+	if cfg.HTTPClient == nil {
+		cfg.HTTPClient = &http.Client{Timeout: 10 * time.Second}
+	}
+	return &Plugin{cfg: cfg, conn: conn, now: time.Now,
+		pending: map[string]time.Time{}, seen: map[string]time.Time{}, states: map[string]string{}}
+}
+
+func (p *Plugin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/.well-known/rchat-plugin.json":
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(Manifest)
+	default:
+		http.NotFound(w, r)
+	}
+}
