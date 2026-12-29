@@ -47,13 +47,15 @@ type ActionConfig struct {
 	RetryBackoff Duration          `json:"retry_backoff,omitempty"`
 
 	// RChat wakeup options (RCHAT_WAKEUP): the RChat URL and token come from the
-	// OAuth plugin connection (src/pkg/rchat/plugin), channel_id + source_name
-	// select the custom conversation, target is the @agent category (or user)
-	// appended to the /wakeup command, metadata goes on the message.
-	ChannelID  string            `json:"channel_id,omitempty"`
-	SourceName string            `json:"source_name,omitempty"`
-	Target     string            `json:"target,omitempty"`
-	Metadata   map[string]string `json:"metadata,omitempty"`
+	// OAuth plugin connection (src/pkg/rchat/plugin). The conversation is either
+	// channel_id + source_name or an existing conversation_id, which wins when
+	// both are set. target is the @agent category (or user) appended to the
+	// /wakeup command, metadata goes on the message.
+	ChannelID      string            `json:"channel_id,omitempty"`
+	SourceName     string            `json:"source_name,omitempty"`
+	ConversationID string            `json:"conversation_id,omitempty"`
+	Target         string            `json:"target,omitempty"`
+	Metadata       map[string]string `json:"metadata,omitempty"`
 }
 
 // IsEnabled reports whether the action should run. Missing enabled means true.

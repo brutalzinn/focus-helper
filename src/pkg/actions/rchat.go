@@ -27,8 +27,9 @@ var rchatPlugin RChatPlugin
 func SetRChatPlugin(p RChatPlugin) { rchatPlugin = p }
 
 // executeRChatWakeup sends one /wakeup alert as the RChat plugin agent through
-// POST /api/custom/messages: channel_id + source_name select the conversation
-// and target is the @agent category (or user) woken with the alert.
+// POST /api/custom/messages: conversation_id, or channel_id + source_name,
+// selects the conversation and target is the @agent category (or user) woken
+// with the alert.
 func executeRChatWakeup(action models.ActionConfig) error {
 	if !action.IsEnabled() {
 		log.Printf("RChat wakeup action disabled, skipping.")
@@ -43,10 +44,11 @@ func executeRChatWakeup(action models.ActionConfig) error {
 		log.Printf("RChat plugin not connected; connect at %s, skipping.", rchatPlugin.ConnectURL())
 		return nil
 	}
+	conversationID := strings.TrimSpace(action.ConversationID)
 	channelID := strings.TrimSpace(action.ChannelID)
 	target := strings.TrimSpace(processText(action.Target))
-	if channelID == "" || target == "" {
-		log.Printf("RChat wakeup action not configured (channel_id or target missing), skipping.")
+	if (conversationID == "" && channelID == "") || target == "" {
+		log.Printf("RChat wakeup action not configured (conversation_id or channel_id and target missing), skipping.")
 		return nil
 	}
 	text := strings.TrimSpace(processText(action.Text))
@@ -71,11 +73,12 @@ func executeRChatWakeup(action models.ActionConfig) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	result, err := client.SendWakeup(ctx, rchat.WakeupRequest{
-		ChannelID:  channelID,
-		SourceName: strings.TrimSpace(action.SourceName),
-		Target:     target,
-		Text:       text,
-		Metadata:   metadata,
+		ConversationID: conversationID,
+		ChannelID:      channelID,
+		SourceName:     strings.TrimSpace(action.SourceName),
+		Target:         target,
+		Text:           text,
+		Metadata:       metadata,
 	})
 	if err != nil {
 		log.Printf("RChat wakeup failed: %v", err)

@@ -18,13 +18,15 @@ const (
 	maxResponseLog     = 512
 )
 
-// WakeupRequest is one /wakeup alert for POST /api/custom/messages.
+// WakeupRequest is one /wakeup alert for POST /api/custom/messages. It goes to
+// the existing ConversationID when set, else to ChannelID + SourceName.
 type WakeupRequest struct {
-	ChannelID  string
-	SourceName string
-	Target     string            // agent category, user name or user external id; multiple: "Hiperfoco,@Alertas"
-	Text       string            // alert text (no leading /wakeup needed)
-	Metadata   map[string]string // merged into the message metadata on RChat
+	ConversationID string
+	ChannelID      string
+	SourceName     string
+	Target         string            // agent category, user name or user external id; multiple: "Hiperfoco,@Alertas"
+	Text           string            // alert text (no leading /wakeup needed)
+	Metadata       map[string]string // merged into the message metadata on RChat
 }
 
 // WakeupResult is the 201 data of POST /api/custom/messages.
@@ -65,10 +67,12 @@ func (r WakeupRequest) Content() string {
 
 // SendWakeup posts one /wakeup message and decodes the 201 response.
 func (c *Client) SendWakeup(ctx context.Context, req WakeupRequest) (WakeupResult, error) {
-	payload := map[string]any{
-		"channel_id":  req.ChannelID,
-		"source_name": req.SourceName,
-		"content":     req.Content(),
+	payload := map[string]any{"content": req.Content()}
+	if req.ConversationID != "" {
+		payload["conversation_id"] = req.ConversationID
+	} else {
+		payload["channel_id"] = req.ChannelID
+		payload["source_name"] = req.SourceName
 	}
 	if len(req.Metadata) > 0 {
 		payload["metadata"] = req.Metadata
