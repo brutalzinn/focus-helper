@@ -2,10 +2,7 @@
 # Runs and supervises Magi as a focus-helper plugin: three brains + gateway,
 # configured to expose focus-helper's MCP tools through focushelper-mcp.
 # If any Magi process exits, the whole stack is stopped and restarted by
-# focus-helper's plugin supervisor. Brains call the OpenAI-compatible endpoint in
-# magi.yaml; Ollama is started only when that endpoint is local Ollama.
-# Optional secrets (e.g. OPENCODE_GO_API_KEY) are loaded from magi.env next to
-# magi.yaml, or from $FOCUSHELPER_MAGI_ENV.
+# focus-helper's plugin supervisor. Ollama is started if it is down.
 #
 # Optional Magi checkout directory: $1 or FOCUSHELPER_MAGI_DIR. Otherwise it
 # uses the magi submodule next to this script / the installed app copy.
@@ -40,17 +37,6 @@ static="$root/magi/gateway/static"
 [ -d "$static" ] || static="$root/gateway/static"
 [ -d "$static" ] || { echo "magi plugin: missing gateway/static in $root" >&2; exit 1; }
 
-# Secrets for api_key_env (never committed): KEY=value lines.
-envfile="${FOCUSHELPER_MAGI_ENV:-$root/magi.env}"
-if [ -f "$envfile" ]; then
-	set -a
-	. "$envfile"
-	set +a
-fi
-
-# Ollama is only required when magi.yaml points a brain at local Ollama.
-uses_ollama() { grep -Eq 'base_url:[[:space:]]*"?http://(localhost|127\.0\.0\.1):11434' "$config"; }
-
 # Wait for an already-running Magi gateway (e.g. its own watchdog) to stop
 # before taking the ports, instead of failing in a restart loop.
 port=50111
@@ -78,9 +64,7 @@ ensure_ollama() {
 	echo "magi plugin: Ollama still unreachable at $ollama_url" >&2
 	return 1
 }
-if uses_ollama; then
-	ensure_ollama || exit 1
-fi
+ensure_ollama || exit 1
 
 # Magi's magi.yaml launches the MCP bridge by name.
 export PATH="$root:$here:$PATH"
@@ -117,7 +101,7 @@ while :; do
 			exit 1
 		fi
 	done
-	if uses_ollama && ! ollama_ready; then
+	if ! ollama_ready; then
 		echo "magi plugin: Ollama became unreachable; restarting the Magi stack" >&2
 		cleanup
 		exit 1
