@@ -37,8 +37,12 @@ func New(cfg Config, conn *Connection) *Plugin {
 	if cfg.HTTPClient == nil {
 		cfg.HTTPClient = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &Plugin{cfg: cfg, conn: conn, now: time.Now,
+	p := &Plugin{cfg: cfg, conn: conn, now: time.Now,
 		pending: map[string]time.Time{}, seen: map[string]time.Time{}, states: map[string]string{}}
+	if conn != nil {
+		p.jwks = newJWKSStore(conn.URL, cfg.HTTPClient)
+	}
+	return p
 }
 
 func (p *Plugin) ServeHTTP(w http.ResponseWriter, r *http.Request) {

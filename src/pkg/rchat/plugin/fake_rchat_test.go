@@ -25,6 +25,7 @@ type fakeRChat struct {
 	webhooks []map[string]any
 	sent     []map[string]any
 	revoked  []string
+	jwksHits int
 }
 
 const (
@@ -121,6 +122,9 @@ func newFakeRChat(t *testing.T) *fakeRChat {
 		w.WriteHeader(200)
 	})
 	mux.HandleFunc("GET /.well-known/jwks.json", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.jwksHits++
+		f.mu.Unlock()
 		writeJSON(w, 200, map[string]any{"keys": []map[string]any{{
 			"kty": "RSA", "kid": "rchat-oauth", "alg": "RS256", "use": "sig",
 			"n": base64.RawURLEncoding.EncodeToString(f.key.N.Bytes()),
@@ -137,8 +141,14 @@ func (f *fakeRChat) host() string { u, _ := url.Parse(f.URL); return u.Host }
 // jwt signs claims as RChat does (RS256, kid rchat-oauth); typ is "JWT" or "logout+jwt".
 func (f *fakeRChat) jwt(t *testing.T, typ string, claims map[string]any) string {
 	t.Helper()
+	return f.signJWT(t, map[string]any{"alg": "RS256", "kid": "rchat-oauth", "typ": typ}, claims)
+}
+
+// signJWT signs with RChat's key under any header, to forge odd alg/kid values.
+func (f *fakeRChat) signJWT(t *testing.T, header, claims map[string]any) string {
+	t.Helper()
 	enc := func(v any) string { b, _ := json.Marshal(v); return base64.RawURLEncoding.EncodeToString(b) }
-	head := enc(map[string]any{"alg": "RS256", "kid": "rchat-oauth", "typ": typ})
+	head := enc(header)
 	body := enc(claims)
 	sum := sha256.Sum256([]byte(head + "." + body))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, f.key, crypto.SHA256, sum[:])
