@@ -29,7 +29,8 @@ func SetRChatPlugin(p RChatPlugin) { rchatPlugin = p }
 // executeRChatWakeup sends one /wakeup alert as the RChat plugin agent through
 // POST /api/custom/messages: conversation_id, or channel_id + source_name,
 // selects the conversation and target is the @agent category (or user) woken
-// with the alert.
+// with the alert. A request object replaces all of these: it is the route's
+// exact body (see rchatRequestBody).
 func executeRChatWakeup(action models.ActionConfig) error {
 	if !action.IsEnabled() {
 		log.Printf("RChat wakeup action disabled, skipping.")
@@ -43,6 +44,9 @@ func executeRChatWakeup(action models.ActionConfig) error {
 	if conn == nil {
 		log.Printf("RChat plugin not connected; connect at %s, skipping.", rchatPlugin.ConnectURL())
 		return nil
+	}
+	if len(action.Request) > 0 {
+		return postRChatRequest(conn, action)
 	}
 	conversationID := strings.TrimSpace(action.ConversationID)
 	channelID := strings.TrimSpace(action.ChannelID)
@@ -60,16 +64,7 @@ func executeRChatWakeup(action models.ActionConfig) error {
 		metadata[key] = processText(value)
 	}
 
-	timeout := action.Timeout.Duration
-	if timeout <= 0 {
-		timeout = rchatHTTPTimeout
-	}
-	client := &rchat.Client{
-		BaseURL: conn.URL,
-		Token:   conn.Token,
-		HTTP:    &http.Client{Timeout: timeout},
-	}
-
+	client, timeout := rchatClient(conn, action)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	result, err := client.SendWakeup(ctx, rchat.WakeupRequest{
@@ -87,4 +82,68 @@ func executeRChatWakeup(action models.ActionConfig) error {
 	rchatPlugin.RememberWakeup(result.ConversationID, time.Now())
 	log.Printf("RChat wakeup sent: conversation %s message %s", result.ConversationID, result.MessageID)
 	return nil
+}
+
+// postRChatRequest posts action.Request as the plugin agent and remembers every
+// conversation it reached.
+func postRChatRequest(conn *plugin.Connection, action models.ActionConfig) error {
+	client, timeout := rchatClient(conn, action)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	result, err := client.SendMessage(ctx, rchatRequestBody(action.Request))
+	if err != nil {
+		log.Printf("RChat wakeup failed: %v", err)
+		return err
+	}
+	now := time.Now()
+	for _, id := range result.ConversationIDs {
+		rchatPlugin.RememberWakeup(id, now)
+	}
+	log.Printf("RChat wakeup sent: conversations %s", strings.Join(result.ConversationIDs, ", "))
+	return nil
+}
+
+func rchatClient(conn *plugin.Connection, action models.ActionConfig) (*rchat.Client, time.Duration) {
+	timeout := action.Timeout.Duration
+	if timeout <= 0 {
+		timeout = rchatHTTPTimeout
+	}
+	return &rchat.Client{
+		BaseURL: conn.URL,
+		Token:   conn.Token,
+		HTTP:    &http.Client{Timeout: timeout},
+	}, timeout
+}
+
+// rchatRequestBody copies request with the %vars% of its string values expanded
+// and /wakeup put before a content that is not already a slash command.
+func rchatRequestBody(request map[string]any) map[string]any {
+	body := expandValue(request).(map[string]any)
+	if content, _ := body["content"].(string); content != "" && !strings.HasPrefix(content, "/") {
+		body["content"] = "/wakeup " + content
+	}
+	return body
+}
+
+// expandValue deep-copies a decoded JSON value, expanding %vars% in its strings
+// (object keys are kept as they are).
+func expandValue(value any) any {
+	switch v := value.(type) {
+	case string:
+		return processText(v)
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for key, item := range v {
+			out[key] = expandValue(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = expandValue(item)
+		}
+		return out
+	default:
+		return v
+	}
 }
