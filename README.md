@@ -57,3 +57,41 @@ confirming one on your device acknowledges the alert. The plugin is optional: wi
    - SSL tab: request a Let's Encrypt certificate and enable Force SSL;
    - if NPM runs in Docker or on another machine, set `FOCUSHELPER_RCHAT_PLUGIN_ADDR=0.0.0.0:9600` and forward to the
      focus-helper machine's LAN IP.
+
+### Sending any RChat message: `request`
+
+An `RCHAT_WAKEUP` action can carry a `request` object: the exact body of RChat's `POST /api/custom/messages` (see its
+Swagger page for every field). It replaces `channel_id`, `source_name`, `conversation_id`, `target`, `text` and
+`metadata` of the action, which are then ignored. focus-helper only:
+
+- expands `%vars%` (`%level%`, `%subject%`, `%activity_duration%`, ...) in every string value, at any depth;
+- puts `/wakeup ` before `content`, unless it already starts with `/`.
+
+Wake one agent category in an existing conversation:
+
+```json
+{
+  "type": "RCHAT_WAKEUP",
+  "request": {
+    "conversation_id": "837d321e-179f-47d7-b4c4-c626de77aaa7",
+    "content": "/wakeup %username% is in hyperfocus for %activity_duration%. Take a break now. @Paciente"
+  }
+}
+```
+
+Wake every agent, posting into each open conversation tagged `urgent`:
+
+```json
+{
+  "type": "RCHAT_WAKEUP",
+  "request": {
+    "tags": ["urgent"],
+    "content": "Hyperfocus alert (%level%): %subject%",
+    "notify": { "roles": ["agent"] },
+    "metadata": { "source": "focus-helper", "level": "%level%" }
+  }
+}
+```
+
+A confirmation from any of the conversations the message reached acknowledges the alert. Without `request` the action
+works as described above.
