@@ -162,6 +162,7 @@
         "url": { "type": "string" },
         "channel_id": { "type": "string", "description": "RCHAT_WAKEUP: channel external id for POST /api/custom/messages" },
         "source_name": { "type": "string", "description": "RCHAT_WAKEUP: conversation source name inside the channel" },
+        "conversation_id": { "type": "string", "description": "RCHAT_WAKEUP: existing conversation external id for POST /api/custom/messages (instead of channel_id + source_name)" },
         "target": { "type": "string", "description": "RCHAT_WAKEUP: @agent category / user name / external id appended to the /wakeup command" },
         "metadata": { "type": "object", "additionalProperties": { "type": "string" }, "description": "RCHAT_WAKEUP: message metadata" },
         "start_at": { "type": "string" },

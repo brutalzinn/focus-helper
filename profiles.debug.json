@@ -171,6 +171,7 @@
                                     "enabled": "${FOCUSHELPER_RCHAT_ENABLED:false}",
                                     "channel_id": "${FOCUSHELPER_RCHAT_CHANNEL:}",
                                     "source_name": "${FOCUSHELPER_RCHAT_SOURCE:focus-helper}",
+                                    "conversation_id": "${FOCUSHELPER_RCHAT_CONVERSATION:}",
                                     "target": "${FOCUSHELPER_RCHAT_TARGET:}",
                                     "text": "Debug hiperfocus alert: %username% is still in hyperfocus after %activity_duration% on %subject%.",
                                     "metadata": {

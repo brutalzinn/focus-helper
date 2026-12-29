@@ -32,7 +32,8 @@ confirming one on your device acknowledges the alert. The plugin is optional: wi
    | `FOCUSHELPER_RCHAT_WEBHOOK_URL` | `https://<plugin host>/webhook` |
    | `FOCUSHELPER_RCHAT_PLUGIN_ADDR` | listen address, default `127.0.0.1:9600` |
    | `FOCUSHELPER_RCHAT_ENABLED` | `true` turns on the `RCHAT_WAKEUP` action (default `false`) |
-   | `FOCUSHELPER_RCHAT_CHANNEL` | external id of the alert channel (required) |
+   | `FOCUSHELPER_RCHAT_CHANNEL` | external id of the alert channel, used with `FOCUSHELPER_RCHAT_SOURCE`; required unless `FOCUSHELPER_RCHAT_CONVERSATION` is set |
+   | `FOCUSHELPER_RCHAT_CONVERSATION` | external id of an existing conversation to post to, instead of channel + source; wins when both are set |
    | `FOCUSHELPER_RCHAT_TARGET` | agent category or user to wake (required) |
    | `FOCUSHELPER_RCHAT_SOURCE` | conversation source name, default `focus-helper` |
    | `FOCUSHELPER_RCHAT_TIMEOUT` | send timeout, default `5s` |
