@@ -95,4 +95,8 @@ func TestActionArraySchemaAdvertisesRChatWakeup(t *testing.T) {
 	if metadata["type"] != "object" || values["type"] != "string" {
 		t.Errorf("metadata = %v, want an object of strings", props["metadata"])
 	}
+	request, _ := props["request"].(map[string]any)
+	if _, limited := request["additionalProperties"]; request["type"] != "object" || limited {
+		t.Errorf("request = %v, want a free-form object", props["request"])
+	}
 }

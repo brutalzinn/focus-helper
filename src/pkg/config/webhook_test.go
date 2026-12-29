@@ -1,7 +1,9 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 
 	"focus-helper/src/pkg/models"
@@ -148,6 +150,60 @@ func TestShippedRChatWakeupConversationEnv(t *testing.T) {
 				t.Errorf("%s: no RCHAT_WAKEUP action", path)
 			}
 		}
+	}
+}
+
+func TestLoadProfilesRChatWakeupRequest(t *testing.T) {
+	t.Setenv("FOCUSHELPER_RCHAT_CONVERSATION", "conv-9")
+
+	tempFile := createTempProfilesFile(t, `[{
+		"name": "test",
+		"alert_levels": [{
+			"level": "time_critical",
+			"threshold": "1s",
+			"actions": [{
+				"type": "RCHAT_WAKEUP",
+				"request": {
+					"conversation_id": "${FOCUSHELPER_RCHAT_CONVERSATION:}",
+					"content": "/wakeup %level% @Paciente",
+					"notify": {"roles": ["agent"]}
+				}
+			}]
+		}]
+	}]`)
+	defer os.Remove(tempFile)
+
+	profiles, err := LoadProfiles(tempFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"conversation_id": "conv-9",
+		"content":         "/wakeup %level% @Paciente",
+		"notify":          map[string]any{"roles": []any{"agent"}},
+	}
+	if got := profiles[0].AlertLevels[0].Actions[0].Request; !reflect.DeepEqual(got, want) {
+		t.Errorf("request = %v, want %v", got, want)
+	}
+}
+
+func TestProfilesSchemaHasRChatWakeupRequest(t *testing.T) {
+	raw, err := os.ReadFile("../../../profiles.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Defs struct {
+			Action struct {
+				Properties map[string]map[string]any `json:"properties"`
+			} `json:"action"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(raw, &schema); err != nil {
+		t.Fatal(err)
+	}
+	if got := schema.Defs.Action.Properties["request"]["type"]; got != "object" {
+		t.Errorf("request type = %v, want object", got)
 	}
 }
 

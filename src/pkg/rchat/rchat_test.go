@@ -3,6 +3,7 @@ package rchat
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -161,5 +162,78 @@ func TestSendWakeupErrorCarriesRChatCode(t *testing.T) {
 	_, err := c.SendWakeup(context.Background(), WakeupRequest{ChannelID: "ch-1", SourceName: "focus-helper", Target: "Nope", Text: "hi"})
 	if err == nil || !strings.Contains(err.Error(), "422") || !strings.Contains(err.Error(), "WAKEUP_UNKNOWN_CATEGORY") {
 		t.Fatalf("err = %v, want status 422 + WAKEUP_UNKNOWN_CATEGORY", err)
+	}
+}
+
+func TestSendMessagePostsExactBody(t *testing.T) {
+	fake := &fakeRChat{}
+	srv := fake.server(t)
+	defer srv.Close()
+
+	body := map[string]any{
+		"conversation_id":    "conv-1",
+		"content":            "On it <b>&</b>",
+		"literal":            true,
+		"message_replied_id": nil,
+		"notify":             map[string]any{"roles": []any{"agent"}},
+		"metadata":           map[string]any{"attempt": 2.0},
+	}
+	c := &Client{BaseURL: srv.URL + "/", Token: "tok"}
+	res, err := c.SendMessage(context.Background(), body)
+	if err != nil {
+		t.Fatalf("SendMessage: %v", err)
+	}
+	if len(fake.got) != 1 {
+		t.Fatalf("requests = %d, want 1", len(fake.got))
+	}
+	got := fake.got[0]
+	if got.Method != http.MethodPost || got.Path != "/api/custom/messages" || got.Auth != "Bearer tok" {
+		t.Errorf("request = %+v", got)
+	}
+	if !reflect.DeepEqual(got.Body, body) {
+		t.Errorf("body = %v, want %v", got.Body, body)
+	}
+	want := WakeupResult{ConversationID: "conv-1", MessageID: "m-1", ConversationCreated: true, ConversationIDs: []string{"conv-1"}}
+	if !reflect.DeepEqual(res, want) {
+		t.Errorf("result = %+v, want %+v", res, want)
+	}
+}
+
+func TestSendMessageReadsEveryTaggedConversation(t *testing.T) {
+	// 1000 conversations: the reply is larger than 64 KiB.
+	var messages []map[string]string
+	var want []string
+	for i := range 1000 {
+		id := fmt.Sprintf("837d321e-179f-47d7-b4c4-%012d", i)
+		messages = append(messages, map[string]string{"conversation_id": id, "message_id": id})
+		want = append(want, id)
+	}
+	reply, err := json.Marshal(map[string]any{"success": true, "data": map[string]any{"messages": messages, "count": len(messages)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeRChat{respond: string(reply)}
+	srv := fake.server(t)
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL, Token: "tok"}
+	res, err := c.SendMessage(context.Background(), map[string]any{"tags": []any{"urgent"}, "content": "hi"})
+	if err != nil {
+		t.Fatalf("SendMessage: %v", err)
+	}
+	if !reflect.DeepEqual(res.ConversationIDs, want) {
+		t.Errorf("ConversationIDs has %d ids, want %d", len(res.ConversationIDs), len(want))
+	}
+}
+
+func TestSendMessageErrorCarriesRChatCode(t *testing.T) {
+	fake := &fakeRChat{status: http.StatusUnprocessableEntity, respond: `{"success":false,"error":{"code":"NO_TAGGED_CONVERSATIONS"}}`}
+	srv := fake.server(t)
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL, Token: "tok"}
+	_, err := c.SendMessage(context.Background(), map[string]any{"tags": []any{"nope"}, "content": "hi"})
+	if err == nil || !strings.Contains(err.Error(), "422") || !strings.Contains(err.Error(), "NO_TAGGED_CONVERSATIONS") {
+		t.Fatalf("err = %v, want status 422 + NO_TAGGED_CONVERSATIONS", err)
 	}
 }

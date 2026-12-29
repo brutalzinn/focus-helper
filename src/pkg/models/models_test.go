@@ -2,6 +2,7 @@ package models
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -66,5 +67,28 @@ func TestActionConfigConversationID(t *testing.T) {
 		if got, ok := fields["conversation_id"]; ok != want || (want && got != id) {
 			t.Errorf("ConversationID %q encoded as %s", id, out)
 		}
+	}
+}
+
+func TestActionConfigRequestIsRawObject(t *testing.T) {
+	const request = `{"tags":["urgent"],"literal":false,"notify":{"roles":["agent"]},"content":"hi"}`
+	var a ActionConfig
+	if err := json.Unmarshal([]byte(`{"type":"RCHAT_WAKEUP","request":`+request+`}`), &a); err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]any
+	if err := json.Unmarshal([]byte(request), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(a.Request, want) {
+		t.Errorf("Request = %v, want %v", a.Request, want)
+	}
+
+	out, err := json.Marshal(ActionConfig{Type: ActionRChatWakeup})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "request") {
+		t.Errorf("empty request encoded as %s", out)
 	}
 }
