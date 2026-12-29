@@ -117,6 +117,40 @@ func TestLoadProfilesRChatWakeupEnv(t *testing.T) {
 	}
 }
 
+func TestShippedRChatWakeupConversationEnv(t *testing.T) {
+	for _, id := range []string{"", "conv-9"} {
+		t.Setenv("FOCUSHELPER_RCHAT_CONVERSATION", id)
+		for _, path := range []string{"../../../profiles.json", "../../../profiles.debug.json"} {
+			profiles, err := LoadProfiles(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := false
+			for _, profile := range profiles {
+				for _, level := range profile.AlertLevels {
+					if level.Repeat == nil {
+						continue
+					}
+					for _, sequence := range level.Repeat.Sequences {
+						for _, action := range sequence.Actions {
+							if action.Type != models.ActionRChatWakeup {
+								continue
+							}
+							found = true
+							if action.ConversationID != id {
+								t.Errorf("%s: conversation_id = %q, want %q", path, action.ConversationID, id)
+							}
+						}
+					}
+				}
+			}
+			if !found {
+				t.Errorf("%s: no RCHAT_WAKEUP action", path)
+			}
+		}
+	}
+}
+
 // The RChat URL and token come from the OAuth plugin connection, never from a
 // profile.
 func TestShippedRChatWakeupCarriesNoURLOrToken(t *testing.T) {

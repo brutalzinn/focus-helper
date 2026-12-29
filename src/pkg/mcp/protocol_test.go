@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,5 +74,25 @@ func TestNotificationGetsNoBody(t *testing.T) {
 	(&MCPServer{}).handleRequest(w, httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewBufferString(body)))
 	if w.Code != http.StatusAccepted || strings.TrimSpace(w.Body.String()) != "" {
 		t.Fatalf("got %d %q", w.Code, w.Body.String())
+	}
+}
+
+func TestActionArraySchemaAdvertisesRChatWakeup(t *testing.T) {
+	items := actionArraySchema()["items"].(map[string]any)
+	props := items["properties"].(map[string]any)
+	types := props["type"].(map[string]any)["enum"].([]string)
+	if !slices.Contains(types, "RCHAT_WAKEUP") {
+		t.Errorf("type enum = %v, want RCHAT_WAKEUP", types)
+	}
+	for _, name := range []string{"channel_id", "source_name", "conversation_id", "target"} {
+		prop, _ := props[name].(map[string]any)
+		if prop["type"] != "string" {
+			t.Errorf("%s = %v, want a string property", name, props[name])
+		}
+	}
+	metadata, _ := props["metadata"].(map[string]any)
+	values, _ := metadata["additionalProperties"].(map[string]any)
+	if metadata["type"] != "object" || values["type"] != "string" {
+		t.Errorf("metadata = %v, want an object of strings", props["metadata"])
 	}
 }

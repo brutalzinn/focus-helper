@@ -108,6 +108,50 @@ func TestRChatWakeupSendsThroughPluginConnection(t *testing.T) {
 	}
 }
 
+func TestRChatWakeupSendsToExistingConversation(t *testing.T) {
+	Init(webhookState(t))
+
+	got := make(chan map[string]any, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		got <- body
+		w.WriteHeader(http.StatusCreated)
+		// A different id than the one sent: the returned one must be remembered.
+		_, _ = w.Write([]byte(`{"success":true,"data":{"conversation_id":"conv-returned","conversation_created":false,"message_id":"m-1"}}`))
+	}))
+	defer srv.Close()
+	conn := &fakeConn{url: srv.URL, token: "agent-token"}
+	useRChatPlugin(t, conn)
+
+	if err := executeRChatWakeup(models.ActionConfig{
+		Type:           models.ActionRChatWakeup,
+		ConversationID: " conv-9 ",
+		SourceName:     "focus-helper",
+		Target:         "Paciente",
+		Text:           "Take a break now.",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case body := <-got:
+		if body["conversation_id"] != "conv-9" || body["content"] != "/wakeup Take a break now. @Paciente" {
+			t.Errorf("body = %v", body)
+		}
+		for _, key := range []string{"channel_id", "source_name"} {
+			if _, ok := body[key]; ok {
+				t.Errorf("body = %v, want no %s", body, key)
+			}
+		}
+	default:
+		t.Fatal("custom message was not sent")
+	}
+	if got := conn.conversations(); !slices.Equal(got, []string{"conv-returned"}) {
+		t.Errorf("remembered = %v, want [conv-returned]", got)
+	}
+}
+
 func TestRChatWakeupSkipsWhenPluginNotConnected(t *testing.T) {
 	for name, p := range map[string]RChatPlugin{"no plugin": nil, "no connection": &fakeConn{}} {
 		t.Run(name, func(t *testing.T) {
@@ -167,11 +211,14 @@ func TestRChatWakeupMissingConfigIsSkipped(t *testing.T) {
 	defer srv.Close()
 	useRChatPlugin(t, &fakeConn{url: srv.URL, token: "agent-token"})
 
-	ExecuteSequence([]models.ActionConfig{{Type: models.ActionRChatWakeup, Target: "Hiperfoco"}})
+	ExecuteSequence([]models.ActionConfig{
+		{Type: models.ActionRChatWakeup, Target: "Hiperfoco"},
+		{Type: models.ActionRChatWakeup, ConversationID: "conv-9"},
+	})
 
 	select {
 	case <-hit:
-		t.Fatal("wakeup action without channel_id called RChat")
+		t.Fatal("wakeup action without a conversation or target called RChat")
 	case <-time.After(100 * time.Millisecond):
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -73,12 +74,49 @@ func TestSendWakeupPostsCustomMessage(t *testing.T) {
 	if got.Body["channel_id"] != "ch-1" || got.Body["source_name"] != "focus-helper" {
 		t.Errorf("body = %v", got.Body)
 	}
+	if _, ok := got.Body["conversation_id"]; ok {
+		t.Errorf("body = %v, want no conversation_id", got.Body)
+	}
 	if got.Body["content"] != "/wakeup Hiperfocus alert: take a break now. @Hiperfoco" {
 		t.Errorf("content = %q", got.Body["content"])
 	}
 	meta, _ := got.Body["metadata"].(map[string]any)
 	if meta["level"] != "time_critical" {
 		t.Errorf("metadata = %v", got.Body["metadata"])
+	}
+}
+
+func TestSendWakeupPostsToExistingConversation(t *testing.T) {
+	fake := &fakeRChat{respond: `{"success":true,"data":{"conversation_id":"conv-9","conversation_created":false,"message_id":"m-1"}}`}
+	srv := fake.server(t)
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL, Token: "tok"}
+	// The shipped profiles always carry a source_name: conversation_id wins.
+	res, err := c.SendWakeup(context.Background(), WakeupRequest{
+		ConversationID: "conv-9",
+		ChannelID:      "ch-1",
+		SourceName:     "focus-helper",
+		Target:         "Paciente",
+		Text:           "Take a break now.",
+		Metadata:       map[string]string{"source": "focus-helper"},
+	})
+	if err != nil {
+		t.Fatalf("SendWakeup: %v", err)
+	}
+	if res.ConversationID != "conv-9" || res.ConversationCreated {
+		t.Errorf("result = %+v", res)
+	}
+	if len(fake.got) != 1 {
+		t.Fatalf("requests = %d, want 1", len(fake.got))
+	}
+	want := map[string]any{
+		"conversation_id": "conv-9",
+		"content":         "/wakeup Take a break now. @Paciente",
+		"metadata":        map[string]any{"source": "focus-helper"},
+	}
+	if got := fake.got[0].Body; !reflect.DeepEqual(got, want) {
+		t.Errorf("body = %v, want %v", got, want)
 	}
 }
 

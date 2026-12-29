@@ -44,3 +44,27 @@ func TestActionConfigRChatWakeupFields(t *testing.T) {
 		t.Errorf("metadata = %+v", a.Metadata)
 	}
 }
+
+func TestActionConfigConversationID(t *testing.T) {
+	var a ActionConfig
+	if err := json.Unmarshal([]byte(`{"type":"RCHAT_WAKEUP","conversation_id":"conv-1"}`), &a); err != nil {
+		t.Fatal(err)
+	}
+	if a.ConversationID != "conv-1" {
+		t.Errorf("ConversationID = %q, want conv-1", a.ConversationID)
+	}
+
+	for id, want := range map[string]bool{"conv-1": true, "": false} {
+		out, err := json.Marshal(ActionConfig{Type: ActionRChatWakeup, ConversationID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]any
+		if err := json.Unmarshal(out, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := fields["conversation_id"]; ok != want || (want && got != id) {
+			t.Errorf("ConversationID %q encoded as %s", id, out)
+		}
+	}
+}
