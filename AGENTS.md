@@ -37,7 +37,7 @@
 
 - macOS front-app detection uses `/usr/bin/lsappinfo` in `activity/robot.go` to avoid Accessibility/Apple Events. Do not reintroduce `osascript`/Apple Events.
 - Speech uses goboeing TTS, falling back to `/usr/bin/say` + `afplay` on macOS; audio ducking has Darwin/Windows implementations and must always restore volume on shutdown/cancel.
-- Magi gateway gRPC listens on `127.0.0.1:50111` (`FOCUSHELPER_MAGI_ADDR`); `magi.yaml` wires `focushelper-mcp`; `scripts/magi-plugin.sh` supervises three brains + gateway, loads optional secrets from magi.env, and starts Ollama only when magi.yaml points at local Ollama. Magi unavailable must be handled as an optional dependency, not crash the daemon.
+- Magi gateway gRPC listens on `127.0.0.1:50111` (`FOCUSHELPER_MAGI_ADDR`); `magi.yaml` wires `focushelper-mcp`; `scripts/magi-plugin.sh` supervises three brains + gateway and may start Ollama. Magi unavailable must be handled as an optional dependency, not crash the daemon.
 - Logs are cleared daily at 23:59 in profile timezone (`loggin.RunDailyLogClear`); `IsImportantLog` controls what also reaches `stdout.log`. Hook events are JSONL at `FOCUSHELPER_HOOK_LOG` or `~/Library/Logs/focushelper/hook.log`.
 - Tests rely on package-level seams (`robot`, `titleFunc`, `wallNow`, `registerActivity`, `askMagi`, `sayText`, `RestartDelay`). If you change behavior, update/extend tests using these seams and fake servers rather than real speech/network/window calls.
 - In tests, isolate filesystem/network with `t.TempDir()` and env overrides (`FOCUSHELPER_CONFIG_PATH`, `FOCUSHELPER_HOOK_LOG`, OpenTogg vars); avoid writing under the real home directory.
