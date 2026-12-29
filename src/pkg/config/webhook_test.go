@@ -3,6 +3,8 @@ package config
 import (
 	"os"
 	"testing"
+
+	"focus-helper/src/pkg/models"
 )
 
 func TestProcessEnvVars_FloatFields(t *testing.T) {
@@ -81,8 +83,6 @@ func TestLoadProfilesRChatWebhookEnv(t *testing.T) {
 
 func TestLoadProfilesRChatWakeupEnv(t *testing.T) {
 	t.Setenv("FOCUSHELPER_RCHAT_ENABLED", "true")
-	t.Setenv("FOCUSHELPER_RCHAT_URL", "https://chatme.rchat.tech")
-	t.Setenv("FOCUSHELPER_RCHAT_TOKEN", "secret")
 	t.Setenv("FOCUSHELPER_RCHAT_CHANNEL", "ch-1")
 	t.Setenv("FOCUSHELPER_RCHAT_TARGET", "Hiperfoco")
 
@@ -94,8 +94,6 @@ func TestLoadProfilesRChatWakeupEnv(t *testing.T) {
 			"actions": [{
 				"type": "RCHAT_WAKEUP",
 				"enabled": "${FOCUSHELPER_RCHAT_ENABLED:false}",
-				"url": "${FOCUSHELPER_RCHAT_URL:https://chatme.rchat.tech}",
-				"headers": {"Authorization": "Bearer ${FOCUSHELPER_RCHAT_TOKEN:}"},
 				"channel_id": "${FOCUSHELPER_RCHAT_CHANNEL:}",
 				"source_name": "focus-helper",
 				"target": "${FOCUSHELPER_RCHAT_TARGET:}",
@@ -111,10 +109,46 @@ func TestLoadProfilesRChatWakeupEnv(t *testing.T) {
 		t.Fatal(err)
 	}
 	action := profiles[0].AlertLevels[0].Actions[0]
-	if !action.IsEnabled() || action.URL != "https://chatme.rchat.tech" || action.ChannelID != "ch-1" || action.Target != "Hiperfoco" {
+	if !action.IsEnabled() || action.ChannelID != "ch-1" || action.Target != "Hiperfoco" {
 		t.Errorf("action = %+v", action)
 	}
-	if action.Headers["Authorization"] != "Bearer secret" || action.Metadata["source"] != "focus-helper" {
-		t.Errorf("headers/metadata = %+v / %+v", action.Headers, action.Metadata)
+	if action.Metadata["source"] != "focus-helper" {
+		t.Errorf("metadata = %+v", action.Metadata)
+	}
+}
+
+// The RChat URL and token come from the OAuth plugin connection, never from a
+// profile.
+func TestShippedRChatWakeupCarriesNoURLOrToken(t *testing.T) {
+	for _, path := range []string{"../../../profiles.json", "../../../profiles.debug.json"} {
+		profiles, err := LoadProfiles(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, profile := range profiles {
+			for _, level := range profile.AlertLevels {
+				sequences := [][]models.ActionConfig{level.Actions}
+				if level.Repeat != nil {
+					for _, sequence := range level.Repeat.Sequences {
+						sequences = append(sequences, sequence.Actions)
+					}
+				}
+				for _, sequence := range sequences {
+					for _, action := range sequence {
+						if action.Type != models.ActionRChatWakeup {
+							continue
+						}
+						found = true
+						if action.URL != "" || len(action.Headers) != 0 {
+							t.Errorf("%s: RCHAT_WAKEUP url = %q, headers = %v, want none", path, action.URL, action.Headers)
+						}
+					}
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no RCHAT_WAKEUP action", path)
+		}
 	}
 }

@@ -190,10 +190,6 @@
                                 {
                                     "type": "RCHAT_WAKEUP",
                                     "enabled": "${FOCUSHELPER_RCHAT_ENABLED:false}",
-                                    "url": "${FOCUSHELPER_RCHAT_URL:https://chatme.rchat.tech}",
-                                    "headers": {
-                                        "Authorization": "Bearer ${FOCUSHELPER_RCHAT_TOKEN:}"
-                                    },
                                     "channel_id": "${FOCUSHELPER_RCHAT_CHANNEL:}",
                                     "source_name": "${FOCUSHELPER_RCHAT_SOURCE:focus-helper}",
                                     "target": "${FOCUSHELPER_RCHAT_TARGET:}",

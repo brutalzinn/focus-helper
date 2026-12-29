@@ -175,7 +175,8 @@
       "allOf": [
         { "if": { "properties": { "type": { "const": "SPEAK_VOICE" } } }, "then": { "required": ["text"] } },
         { "if": { "properties": { "type": { "const": "SOUND" } } }, "then": { "required": ["sound_file"] } },
-        { "if": { "properties": { "type": { "const": "YOUTUBE_AUDIO" } } }, "then": { "required": ["url"] } }
+        { "if": { "properties": { "type": { "const": "YOUTUBE_AUDIO" } } }, "then": { "required": ["url"] } },
+        { "if": { "properties": { "type": { "const": "RCHAT_WAKEUP" } } }, "then": { "description": "Sent as the focus-helper RChat plugin agent (connect at the plugin's /connect). The user's confirmation (wakeup.confirmed) acknowledges the alert." } }
       ]
     }
   }
