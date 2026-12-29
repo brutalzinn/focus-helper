@@ -34,7 +34,7 @@ goyoutube:
 goboeing:
 	@$(MAKE) -C goboeing build
 
-# Build the magi decision plugin (three brains + gateway; needs Ollama + models)
+# Build the magi decision plugin (three brains + gateway; any OpenAI-compatible endpoint, see magi.yaml)
 magi:
 	@$(MAKE) -C magi build
 

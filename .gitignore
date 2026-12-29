@@ -22,5 +22,6 @@
 **/.env
 **/.env.*
 **/*.env
+magi.env
 !*.env.example
 !**/*.env.example
