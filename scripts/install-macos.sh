@@ -102,6 +102,11 @@ cp scripts/opencode-focushelper.js "$odir/focushelper.js"
 echo "    $odir/focushelper.js"
 
 say "installing the login service"
+# The plist may contain a token, so it is private from the start. An old plist is
+# removed first: writing over it would keep its mode.
+old_umask=$(umask)
+umask 077
+rm -f "$plist"
 cat > "$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -122,10 +127,11 @@ plutil -lint "$plist" >/dev/null
 
 # Carry FOCUSHELPER_* variables from focushelper.env and then the invoking shell
 # (shell wins) into launchd, so a webhook URL/token can stay out of
-# profiles.json. The plist is chmod 600 because it may contain that token.
+# profiles.json. The chmod is a safeguard in case plutil changed the mode.
 focushelper_ensure_env_file "$envfile"
 focushelper_write_launchd_env "$envfile" "$plist"
 chmod 600 "$plist"
+umask "$old_umask"
 
 launchctl bootstrap "gui/$uid" "$plist"
 

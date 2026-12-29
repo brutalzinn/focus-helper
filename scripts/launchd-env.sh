@@ -26,13 +26,15 @@ focushelper_ensure_env_file() {
 }
 
 # focushelper_launchd_env <envfile>: prints the KEY=VALUE lines, the file's first
-# and then the shell's. A later line wins. Values are single-line.
+# and then the shell's. A later line wins. Values are single-line. One matching
+# pair of double or single quotes around a file value is stripped.
 focushelper_launchd_env() {
 	if [ -f "$1" ]; then
-		sed -n '/^FOCUSHELPER_[A-Za-z0-9_]*=/{
+		sed '/^FOCUSHELPER_[A-Za-z0-9_]*=/!d
 			s/^\([A-Za-z0-9_]*\)="\(.*\)"$/\1=\2/
-			p
-		}' "$1"
+			t
+			s/^\([A-Za-z0-9_]*\)='\''\(.*\)'\''$/\1=\2/
+		' "$1"
 	fi
 	env | sed -n '/^FOCUSHELPER_[A-Za-z0-9_]*=/p'
 }
