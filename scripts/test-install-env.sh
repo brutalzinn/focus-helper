@@ -20,11 +20,18 @@ done
 envfile="$tmp/focushelper.env"
 plist="$tmp/test.plist"
 written="$plist.written"
+modes="$plist.modes"
 failed=0
 
-# Records every write as KEY=VALUE. Like a strict plutil, -replace fails for a
+# Records the plist's mode on every call, and every write as KEY=VALUE. Like a strict plutil, -replace fails for a
 # key that is not there yet, so the -insert fallback is covered too.
 plutil() {
+	if [ -f "$plist" ]; then
+		ls -l "$plist" | cut -c1-10 >> "$modes"
+	fi
+	if [ "$1" = -lint ]; then
+		return 0
+	fi
 	key=${2#EnvironmentVariables.}
 	if [ "$#" -ne 5 ] || [ "$key" = "$2" ] || [ "$3" != -string ]; then
 		echo "unexpected plutil call: $*" >&2
@@ -51,8 +58,9 @@ check() {
 }
 
 reset() {
-	rm -f "$envfile"
+	rm -f "$envfile" "$plist"
 	: > "$written"
+	: > "$modes"
 }
 
 # last <KEY>: the value the plist ends up with
@@ -60,6 +68,7 @@ last() { sed -n "s/^$1=//p" "$written" | tail -n 1; }
 last_is() { [ "$(last "$1")" = "$2" ]; }
 not_written() { ! grep -q "^$1=" "$written"; }
 mode_is_600() { [ "$(ls -l "$1" | cut -c1-10)" = "-rw-------" ]; }
+always_600() { [ -s "$modes" ] && ! grep -qvx -e '-rw-------' "$modes"; }
 comments_only() { ! grep -Eqv '^(#.*)?$' "$1"; }
 
 # a) a missing env file is created from the commented template
@@ -111,5 +120,62 @@ reset
 printf 'FOCUSHELPER_RCHAT_DOMAIN=first\nFOCUSHELPER_RCHAT_DOMAIN=second' > "$envfile"
 focushelper_write_launchd_env "$envfile" "$plist"
 check "e: last duplicate wins" last_is FOCUSHELPER_RCHAT_DOMAIN second
+
+# f) one matching pair of quotes is stripped, unmatched quotes stay
+reset
+cat > "$envfile" <<'ENV'
+FOCUSHELPER_SINGLE='a b'
+FOCUSHELPER_DOUBLE="a b"
+FOCUSHELPER_OPEN_SINGLE='a b
+FOCUSHELPER_CLOSE_SINGLE=a b'
+FOCUSHELPER_OPEN_DOUBLE="a b
+FOCUSHELPER_CLOSE_DOUBLE=a b"
+FOCUSHELPER_MIXED='a b"
+FOCUSHELPER_NESTED="'a b'"
+ENV
+focushelper_write_launchd_env "$envfile" "$plist"
+check "f: single quotes are stripped" last_is FOCUSHELPER_SINGLE 'a b'
+check "f: double quotes are stripped" last_is FOCUSHELPER_DOUBLE 'a b'
+check "f: unmatched opening single quote stays" last_is FOCUSHELPER_OPEN_SINGLE "'a b"
+check "f: unmatched closing single quote stays" last_is FOCUSHELPER_CLOSE_SINGLE "a b'"
+check "f: unmatched opening double quote stays" last_is FOCUSHELPER_OPEN_DOUBLE '"a b'
+check "f: unmatched closing double quote stays" last_is FOCUSHELPER_CLOSE_DOUBLE 'a b"'
+check "f: mixed quotes stay" last_is FOCUSHELPER_MIXED "'a b\""
+check "f: only the outer pair is stripped" last_is FOCUSHELPER_NESTED "'a b'"
+
+# g) the installer's plist is never readable by others, not even briefly. Runs
+# the installer's own plist section, which ends right before launchctl.
+section="$tmp/plist-section.sh"
+sed -n '/^say "installing the login service"$/,/^chmod 600 "\$plist"$/p' "$repo/scripts/install-macos.sh" > "$section"
+
+# install_plist: runs the section in a subshell with a permissive umask
+install_plist() (
+	set -eu
+	umask 022
+	label=com.focushelper.test app="$tmp/app" logs="$tmp/logs"
+	say() { :; }
+	. "$section"
+)
+
+if [ -s "$section" ] && ! grep -Eq '^(launchctl|curl)' "$section"; then
+	echo "PASS g: installer plist section is found"
+	for case in new existing; do
+		reset
+		echo 'FOCUSHELPER_RCHAT_OAUTH_CLIENT_SECRET=s3cr3t' > "$envfile"
+		if [ "$case" = existing ]; then
+			echo old > "$plist"
+			chmod 644 "$plist"
+		fi
+		install_plist
+		check "g: $case plist: section succeeds" test "$?" -eq 0
+		check "g: $case plist: content is written" grep -q '<string>com.focushelper.test</string>' "$plist"
+		check "g: $case plist: secret is written" last_is FOCUSHELPER_RCHAT_OAUTH_CLIENT_SECRET s3cr3t
+		check "g: $case plist: mode is 600 from the first plutil call on" always_600
+		check "g: $case plist: final mode is 600" mode_is_600 "$plist"
+	done
+else
+	echo "FAIL g: installer plist section is found"
+	failed=1
+fi
 
 exit "$failed"
