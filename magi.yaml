@@ -1,24 +1,30 @@
-# Focus Helper's Magi integration config.
-# Three local brains deliberate over focus-helper scenarios; Magi may call the
-# focus-helper MCP tools exposed here (trigger_alert) via focushelper-mcp.
+# Focus Helper's Magi integration config (MAGI 565ac53+).
+# Three brains deliberate over focus-helper scenarios; Magi may call the
+# focus-helper MCP tools exposed here (trigger_alert, trigger_actions,
+# log_decision) via focushelper-mcp.
+#
+# Every brain talks to an OpenAI-compatible Chat Completions endpoint. The
+# default is local Ollama (no key). For a cloud provider (e.g. OpenCode Go) set
+# base_url/model, api_key_env, and headers, and put the key in magi.env next to
+# this file (loaded by magi-plugin.sh, never committed).
 runtime:
-  ollama_url: http://localhost:11434
-  num_ctx: 2048
-  keep_alive: "5m"
-  request_timeout: "120s"
+  base_url: "http://localhost:11434"
+  model: "llama3.2:3b"
+  api_key_env: ""
+  timeout_ms: 120000
+  headers: {}
 
 consensus:
   max_rounds: 3
 
 brains:
+  # Personas live in MAGI (pkg/persona); no Modelfile build is needed.
+  # Any brain may override base_url/model/api_key_env/timeout_ms/headers.
   melchior:
-    model: "melchior"
     grpc_addr: "127.0.0.1:50112"
   balthasar:
-    model: "balthasar"
     grpc_addr: "127.0.0.1:50113"
   casper:
-    model: "casper"
     grpc_addr: "127.0.0.1:50114"
 
 gateway:
