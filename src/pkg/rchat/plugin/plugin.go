@@ -46,6 +46,10 @@ func (p *Plugin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && r.URL.Path == "/.well-known/rchat-plugin.json":
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(Manifest)
+	case r.Method == http.MethodGet && r.URL.Path == "/connect":
+		p.handleConnect(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/oauth/callback":
+		p.handleCallback(w, r)
 	default:
 		http.NotFound(w, r)
 	}
