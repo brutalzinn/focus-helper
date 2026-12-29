@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"sync"
 	"time"
@@ -54,6 +55,10 @@ func (p *Plugin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.handleConnect(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/oauth/callback":
 		p.handleCallback(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/webhook":
+		_, _ = io.WriteString(w, "ok")
+	case r.Method == http.MethodPost && r.URL.Path == "/webhook":
+		p.handleWebhook(w, r)
 	default:
 		http.NotFound(w, r)
 	}
